@@ -3,7 +3,7 @@
 Reproductor de música para Android, hecho en Java, con una interfaz de vidrio minimalista y un
 motor de sonido propio que procesa el audio en tiempo real.
 
-**Desarrollado por Diego García** · versión 9.8
+**Desarrollado por Diego García** · versión 9.9
 
 ---
 
@@ -71,7 +71,11 @@ Agradecimientos: Camilo Gómez · Claude.
 
 Si la app te sirve y quieres apoyar el proyecto, puedes dejar una propina por **Nequi**:
 
-<!-- NEQUI -->
+**Nequi: 3003176025** — a nombre de Diego García.
+
+<img src="docs/nequi-qr.png" alt="QR con el número de Nequi" width="220">
+
+Escanea el QR o escribe el número en tu app de Nequi (*Pasar plata*).
 
 Gracias de corazón: cada aporte ayuda a seguir mejorando la app.
 
