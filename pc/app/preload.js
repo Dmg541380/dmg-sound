@@ -1,0 +1,17 @@
+/* Puente entre la interfaz y el proceso principal. La interfaz no toca Node:
+   solo ve estas funciones. Si window.dmg no existe, la misma página funciona
+   como app web normal en el navegador. */
+"use strict";
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("dmg", {
+  app: true,
+  pickFolder: () => ipcRenderer.invoke("pick-folder"),
+  rescan: dir => ipcRenderer.invoke("rescan", dir),
+  ytSearch: q => ipcRenderer.invoke("yt-search", q),
+  ytHome: () => ipcRenderer.invoke("yt-home"),
+  ytRelated: id => ipcRenderer.invoke("yt-related", id),
+  win: action => ipcRenderer.invoke("win", action),
+  openExternal: url => ipcRenderer.invoke("open-external", url),
+  onWinState: cb => ipcRenderer.on("win-state", (e, max) => cb(max))
+});

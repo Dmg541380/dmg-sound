@@ -1,0 +1,62 @@
+{
+  "name": "dmg-sound-pc",
+  "productName": "DMG Sound",
+  "version": "1.0.0",
+  "description": "Reproductor de musica DMG Sound para PC",
+  "author": "Diego Garcia <dmg541380@users.noreply.github.com>",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "web": "cp ../DMG-Sound-PC.html renderer/index.html",
+    "dist": "npm run pack && npm run icon && electron-builder --win nsis --x64 --prepackaged ../dist/win-unpacked --publish never",
+    "pack": "npm run web && electron-builder --win --x64 --dir",
+    "icon": "node tools/set-icon.js"
+  },
+  "dependencies": {
+    "youtubei.js": "14.0.0"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8",
+    "resedit": "^2.0.3"
+  },
+  "build": {
+    "appId": "com.dmg.sound.pc",
+    "productName": "DMG Sound",
+    "copyright": "Diego Garcia",
+    "directories": {
+      "output": "../dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DMG Sound",
+      "language": "1034",
+      "artifactName": "DMG-Sound-PC-${version}-instalador.${ext}",
+      "uninstallDisplayName": "DMG Sound"
+    }
+  }
+}

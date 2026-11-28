@@ -19,3 +19,7 @@ captures/
 Thumbs.db
 javac.*.args
 *.log
+
+# Version para PC
+pc/app/node_modules/
+pc/dist/

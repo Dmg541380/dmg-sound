@@ -1,0 +1,282 @@
+/* DMG Sound PC — proceso principal.
+ *
+ * Abre la ventana, sirve la interfaz y la música por un servidor local
+ * (127.0.0.1) para que el motor de audio pueda procesar tanto los archivos del
+ * equipo como el audio de YouTube Music, y habla con YouTube Music a través de
+ * youtubei.js (el mismo camino que NewPipe Extractor en la app de Android).
+ */
+"use strict";
+
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage } = require("electron");
+const path = require("path");
+const fs = require("fs");
+const fsp = fs.promises;
+const http = require("http");
+const { Readable } = require("stream");
+
+const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|wma|aiff?|mp4)$/i;
+const RENDERER = path.join(__dirname, "renderer");
+
+let win = null;
+let port = 0;
+
+/* ------------------------------ YouTube Music ----------------------------- */
+let innertube = null, ytReady = null;
+
+async function yt() {
+  if (innertube) return innertube;
+  if (!ytReady) {
+    ytReady = (async () => {
+      const { Innertube, UniversalCache } = require("youtubei.js");
+      innertube = await Innertube.create({
+        cache: new UniversalCache(false),
+        generate_session_locally: true,
+        retrieve_player: true
+      });
+      return innertube;
+    })().catch(e => { ytReady = null; throw e; });
+  }
+  return ytReady;
+}
+
+const secs = s => {
+  if (!s) return 0;
+  const p = String(s).split(":").map(Number);
+  if (p.some(isNaN)) return 0;
+  return p.reduce((a, b) => a * 60 + b, 0);
+};
+const textOf = v => {
+  if (!v) return "";
+  if (typeof v === "string") return v;
+  if (typeof v.text === "string") return v.text;
+  if (typeof v.toString === "function") { const s = v.toString(); return s === "[object Object]" ? "" : s; }
+  return "";
+};
+function thumbOf(item) {
+  const t = (item && (item.thumbnail || item.thumbnails)) || null;
+  const list = Array.isArray(t) ? t : (t && Array.isArray(t.contents) ? t.contents : null);
+  if (!list || !list.length) return null;
+  const best = list[list.length - 1];
+  return best && best.url ? best.url : null;
+}
+/** Deja cada resultado de YouTube Music en la forma que usa la interfaz. */
+function song(item) {
+  const id = item.id || item.video_id || (item.endpoint && item.endpoint.payload && item.endpoint.payload.videoId);
+  if (!id) return null;
+  const artist = (item.artists && item.artists.length ? item.artists.map(a => a.name).join(", ") : "")
+    || textOf(item.author) || textOf(item.subtitle) || "YouTube Music";
+  return {
+    yt: id,
+    title: textOf(item.title) || "Sin título",
+    artist,
+    album: (item.album && (item.album.name || textOf(item.album))) || "",
+    dur: item.duration ? (item.duration.seconds || secs(textOf(item.duration.text))) : secs(textOf(item.duration)),
+    pic: thumbOf(item)
+  };
+}
+function harvest(node, out, seen) {
+  if (!node || typeof node !== "object" || out.length > 60) return;
+  if (Array.isArray(node)) { for (const n of node) harvest(n, out, seen); return; }
+  const type = node.type || "";
+  if ((type === "MusicResponsiveListItem" || type === "MusicTwoRowItem") && (node.id || node.video_id)) {
+    const s = song(node);
+    if (s && !seen.has(s.yt)) { seen.add(s.yt); out.push(s); }
+    return;
+  }
+  for (const k of ["contents", "items", "sections", "results", "header", "shelves"]) {
+    if (node[k]) harvest(node[k], out, seen);
+  }
+}
+
+async function ytSearch(query) {
+  const tube = await yt();
+  const res = await tube.music.search(query, { type: "song" });
+  const out = [], seen = new Set();
+  harvest(res, out, seen);
+  if (!out.length) harvest(await tube.music.search(query), out, seen);
+  return out.slice(0, 40);
+}
+async function ytHome() {
+  const tube = await yt();
+  const feed = await tube.music.getHomeFeed();
+  const out = [], seen = new Set();
+  harvest(feed, out, seen);
+  return out.slice(0, 40);
+}
+async function ytRelated(id) {
+  const tube = await yt();
+  const up = await tube.music.getUpNext(id);
+  const out = [], seen = new Set([id]);
+  harvest(up, out, seen);
+  return out.slice(0, 40);
+}
+/** URL directa del mejor audio; se prueban varios clientes porque YouTube rota cuál funciona. */
+async function ytAudioUrl(id) {
+  const tube = await yt();
+  let last = null;
+  for (const client of ["IOS", "ANDROID", "WEB_EMBEDDED", "WEB"]) {
+    try {
+      const info = await tube.getBasicInfo(id, client);
+      const fmt = info.chooseFormat({ type: "audio", quality: "best" });
+      const url = typeof fmt.decipher === "function" ? fmt.decipher(tube.session.player) : fmt.url;
+      if (url) return { url, mime: (fmt.mime_type || "audio/mp4").split(";")[0] };
+    } catch (e) { last = e; }
+  }
+  throw last || new Error("sin formato de audio");
+}
+
+/* ------------------------------ servidor local ---------------------------- */
+const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css",
+  ".png":"image/png", ".jpg":"image/jpeg", ".svg":"image/svg+xml", ".ico":"image/x-icon" };
+
+function sendStatic(res, file) {
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); res.end("no encontrado"); return; }
+    res.writeHead(200, { "content-type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream" });
+    res.end(data);
+  });
+}
+/** Archivo del equipo con soporte de rangos, para poder mover la canción. */
+function sendLocal(req, res, file) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); res.end(); return; }
+    const range = req.headers.range;
+    const type = MIME[path.extname(file).toLowerCase()] || "audio/mpeg";
+    if (range) {
+      const m = /bytes=(\d*)-(\d*)/.exec(range) || [];
+      const start = m[1] ? parseInt(m[1], 10) : 0;
+      const end = m[2] ? Math.min(parseInt(m[2], 10), st.size - 1) : st.size - 1;
+      if (start >= st.size) { res.writeHead(416, { "content-range": `bytes */${st.size}` }); res.end(); return; }
+      res.writeHead(206, {
+        "content-type": type, "accept-ranges": "bytes",
+        "content-range": `bytes ${start}-${end}/${st.size}`, "content-length": end - start + 1
+      });
+      fs.createReadStream(file, { start, end }).pipe(res);
+    } else {
+      res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": st.size });
+      fs.createReadStream(file).pipe(res);
+    }
+  });
+}
+/** Audio de YouTube Music, reenviado tal cual (con rangos) para que se pueda buscar dentro. */
+async function sendYt(req, res, id) {
+  try {
+    const { url, mime } = await ytAudioUrl(id);
+    const r = await fetch(url, {
+      headers: {
+        range: req.headers.range || "bytes=0-",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+      }
+    });
+    const h = { "content-type": mime, "accept-ranges": "bytes" };
+    for (const k of ["content-length", "content-range"]) {
+      const v = r.headers.get(k); if (v) h[k] = v;
+    }
+    res.writeHead(r.status === 206 ? 206 : 200, h);
+    if (r.body) Readable.fromWeb(r.body).pipe(res); else res.end();
+  } catch (e) {
+    res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
+    res.end("YouTube Music no entregó el audio: " + (e && e.message ? e.message : e));
+  }
+}
+/** Carátulas de YouTube: se reenvían para que el lienzo pueda leer sus colores. */
+async function sendArt(req, res, url) {
+  try {
+    const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
+    res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "image/jpeg" });
+    if (r.body) Readable.fromWeb(r.body).pipe(res); else res.end();
+  } catch (e) { res.writeHead(502); res.end(); }
+}
+
+function startServer() {
+  return new Promise(resolve => {
+    const srv = http.createServer((req, res) => {
+      let u;
+      try { u = new URL(req.url, "http://127.0.0.1"); } catch (e) { res.writeHead(400); res.end(); return; }
+      res.setHeader("access-control-allow-origin", "*");
+      const p = u.pathname;
+      if (p === "/" || p === "/index.html") return sendStatic(res, path.join(RENDERER, "index.html"));
+      if (p === "/local") {
+        const f = Buffer.from(u.searchParams.get("p") || "", "base64").toString("utf8");
+        return sendLocal(req, res, f);
+      }
+      if (p === "/yt") return sendYt(req, res, u.searchParams.get("id") || "");
+      if (p === "/art") return sendArt(req, res, Buffer.from(u.searchParams.get("u") || "", "base64").toString("utf8"));
+      const file = path.join(RENDERER, p.replace(/^\/+/, ""));
+      if (file.startsWith(RENDERER)) return sendStatic(res, file);
+      res.writeHead(404); res.end();
+    });
+    srv.listen(0, "127.0.0.1", () => resolve(srv.address().port));
+  });
+}
+
+/* --------------------------------- carpetas -------------------------------- */
+async function scan(dir, out, depth) {
+  if (depth > 8 || out.length > 20000) return;
+  let entries = [];
+  try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) await scan(full, out, depth + 1);
+    else if (AUDIO.test(e.name)) out.push({ path: full, name: e.name });
+  }
+}
+
+/* --------------------------------- ventana --------------------------------- */
+async function createWindow() {
+  port = await startServer();
+  const icon = path.join(__dirname, "build", "icon.png");
+  win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 940, minHeight: 620,
+    backgroundColor: "#070708",
+    frame: false,
+    show: false,
+    icon: fs.existsSync(icon) ? nativeImage.createFromPath(icon) : undefined,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false }
+  });
+  win.once("ready-to-show", () => win.show());
+  win.on("maximize", () => win.webContents.send("win-state", true));
+  win.on("unmaximize", () => win.webContents.send("win-state", false));
+  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
+  await win.loadURL(`http://127.0.0.1:${port}/`);
+}
+
+app.whenReady().then(createWindow);
+app.on("window-all-closed", () => app.quit());
+app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+
+/* ----------------------------------- IPC ----------------------------------- */
+ipcMain.handle("port", () => port);
+ipcMain.handle("pick-folder", async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Elige la carpeta con tu música" });
+  if (r.canceled || !r.filePaths.length) return null;
+  const out = [];
+  await scan(r.filePaths[0], out, 0);
+  return { dir: r.filePaths[0], files: out };
+});
+ipcMain.handle("rescan", async (e, dir) => {
+  if (!dir) return null;
+  const out = [];
+  await scan(dir, out, 0);
+  return { dir, files: out };
+});
+ipcMain.handle("yt-search", async (e, q) => {
+  try { return { ok: true, items: await ytSearch(q) }; }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle("yt-home", async () => {
+  try { return { ok: true, items: await ytHome() }; }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle("yt-related", async (e, id) => {
+  try { return { ok: true, items: await ytRelated(id) }; }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle("win", (e, action) => {
+  if (!win) return false;
+  if (action === "min") win.minimize();
+  else if (action === "max") win.isMaximized() ? win.unmaximize() : win.maximize();
+  else if (action === "close") win.close();
+  return win.isMaximized();
+});
+ipcMain.handle("open-external", (e, url) => shell.openExternal(url));
