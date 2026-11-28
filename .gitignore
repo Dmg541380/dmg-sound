@@ -4,6 +4,7 @@ build/
 local.properties
 captures/
 *.apk
+!descargas/*.apk
 *.aab
 *.jks
 *.keystore

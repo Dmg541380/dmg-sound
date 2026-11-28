@@ -42,6 +42,14 @@
 - **Temas y colores**: eliges uno o varios colores y tiñen toda la interfaz.
 - **Modo fiesta**, temporizador de descanso, mezcla entre canciones y perfiles de audífonos.
 
+## Descargar
+
+**[Descargar DMG Sound 9.9.1 (APK, 37 MB)](descargas/DMG-Sound-9.9.1.apk?raw=1)**
+
+Es un APK para instalar fuera de Play Store: al abrirlo, Android pedirá permiso para instalar apps
+de esa fuente. Necesita Android 8 o más nuevo. El modelo del karaoke (unos 60 MB) se descarga solo
+la primera vez que lo usas.
+
 ## Compilar
 
 Necesitas Android Studio (o Code on the Go) con el SDK de Android 34.
