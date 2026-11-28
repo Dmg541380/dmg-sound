@@ -52,9 +52,15 @@ la primera vez que lo usas.
 
 ## En el PC
 
-DMG Sound también corre en el computador: [`pc/DMG-Sound-PC.html`](pc/DMG-Sound-PC.html) es un solo
-archivo que se abre en Chrome, lee la carpeta de música del equipo y trae la misma interfaz de
-vidrio y los tres modos de sonido. Instrucciones en [`pc/README.md`](pc/README.md).
+**[Descargar DMG Sound PC 1.0 para Windows (instalador, 79 MB)](descargas/DMG-Sound-PC-1.0.0-instalador.exe?raw=1)**
+
+App de escritorio con ventana propia, la misma interfaz de vidrio, los tres modos de sonido y
+**YouTube Music** dentro. Se instala solo para tu usuario, sin permisos de administrador; Windows
+mostrará «editor desconocido» porque no está firmado.
+
+Si prefieres no instalar nada, [`pc/DMG-Sound-PC.html`](pc/DMG-Sound-PC.html) es un solo archivo que
+se abre en Chrome y reproduce la música del equipo (sin YouTube Music). Todo en
+[`pc/README.md`](pc/README.md).
 
 ## Compilar
 
