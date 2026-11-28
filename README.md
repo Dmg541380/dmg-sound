@@ -50,6 +50,12 @@ Es un APK para instalar fuera de Play Store: al abrirlo, Android pedirá permiso
 de esa fuente. Necesita Android 8 o más nuevo. El modelo del karaoke (unos 60 MB) se descarga solo
 la primera vez que lo usas.
 
+## En el PC
+
+DMG Sound también corre en el computador: [`pc/DMG-Sound-PC.html`](pc/DMG-Sound-PC.html) es un solo
+archivo que se abre en Chrome, lee la carpeta de música del equipo y trae la misma interfaz de
+vidrio y los tres modos de sonido. Instrucciones en [`pc/README.md`](pc/README.md).
+
 ## Compilar
 
 Necesitas Android Studio (o Code on the Go) con el SDK de Android 34.
