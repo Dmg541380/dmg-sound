@@ -1,0 +1,1 @@
+package android.content; public class Intent { public Class<?> cls; public String action; public Intent(Context c, Class<?> k){cls=k;} public Intent setAction(String a){action=a;return this;} public String getAction(){return action;} public Intent addFlags(int f){return this;} public static final int FLAG_ACTIVITY_NEW_TASK=0, FLAG_ACTIVITY_SINGLE_TOP=0; }

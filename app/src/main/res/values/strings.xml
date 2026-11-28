@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">DMG Sound</string>
+    <string name="subtitle">Más graves, más brillo y más cuerpo. Para audio y video.</string>
+    <string name="pick">Elegir audio o video</string>
+    <string name="no_file">Ningún archivo seleccionado</string>
+    <string name="style_label">Estilo de sonido</string>
+    <string name="preset_boost">Boost estilo TikTok (recomendado)</string>
+    <string name="preset_bass">Bajos extra</string>
+    <string name="preset_voice">Voz nítida</string>
+    <string name="preset_soft">Suave</string>
+    <string name="process">Mejorar sonido</string>
+    <string name="cancel">Cancelar</string>
+    <string name="play">Reproducir</string>
+    <string name="share">Compartir</string>
+</resources>
