@@ -212,7 +212,7 @@
 
 <header>
   <canvas id="logo"></canvas>
-  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.0</span></div>
+  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.0.1</span></div>
   <div class="sp"></div>
   <div class="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -854,10 +854,19 @@ el.addEventListener("loadedmetadata", ()=>{
   const t = S.queue[S.qi]; if(t){ t.dur = el.duration; scheduleRender(); }
 });
 el.addEventListener("play", ()=>{ if(ctx&&ctx.state==="suspended") ctx.resume(); });
-el.addEventListener("error", ()=>{
+let failRun = 0;
+el.addEventListener("playing", ()=>{ failRun = 0; });
+el.addEventListener("error", async ()=>{
   const t = S.queue[S.qi];
-  hint(t && t.yt ? "YouTube Music no entregó el audio de «"+t.title+"»"
-                 : "No pude leer «"+(t?t.name:"")+"»");
+  if(t && t.yt && E){
+    failRun++;
+    let detail = "";
+    try{ detail = await E.ytLastError(); }catch(e){}
+    hint("YouTube Music no entregó el audio de «"+t.title+"»"+(detail? " — "+detail : ""), 12000);
+    if(failRun>=2){ el.pause(); failRun = 0; return; }   // no recorrer la lista entera fallando
+  }else{
+    hint("No pude leer «"+(t?t.name:"")+"»");
+  }
   step(1);
 });
 
@@ -1287,9 +1296,9 @@ function frame(){
 
 /* --------------------------------- atajos --------------------------------- */
 let ht=0;
-function hint(msg){
+function hint(msg, ms){
   const h=$("#hint"); h.textContent=msg; h.classList.add("on");
-  clearTimeout(ht); ht=setTimeout(()=>h.classList.remove("on"), 2600);
+  clearTimeout(ht); ht=setTimeout(()=>h.classList.remove("on"), ms || 2600);
 }
 addEventListener("keydown", e=>{
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);

@@ -1,7 +1,7 @@
 {
   "name": "dmg-sound-pc",
   "productName": "DMG Sound",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Reproductor de musica DMG Sound para PC",
   "author": "Diego Garcia <dmg541380@users.noreply.github.com>",
   "license": "MIT",
@@ -9,12 +9,13 @@
   "scripts": {
     "start": "electron .",
     "web": "cp ../DMG-Sound-PC.html renderer/index.html",
-    "dist": "npm run pack && npm run icon && electron-builder --win nsis --x64 --prepackaged ../dist/win-unpacked --publish never",
+    "dist": "npm run pack && npm run icon && npm run nsis",
     "pack": "npm run web && electron-builder --win --x64 --dir",
-    "icon": "node tools/set-icon.js"
+    "icon": "node tools/set-icon.js",
+    "nsis": "makensis -V2 -DSRC=$PWD/../dist/win-unpacked -DOUTFILE=$PWD/../dist/DMG-Sound-PC-1.0.1-instalador.exe tools/installer.nsi"
   },
   "dependencies": {
-    "youtubei.js": "14.0.0"
+    "youtubei.js": "^18.3.0"
   },
   "devDependencies": {
     "electron": "33.4.11",

@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("dmg", {
   ytSearch: q => ipcRenderer.invoke("yt-search", q),
   ytHome: () => ipcRenderer.invoke("yt-home"),
   ytRelated: id => ipcRenderer.invoke("yt-related", id),
+  ytLastError: () => ipcRenderer.invoke("yt-last-error"),
   win: action => ipcRenderer.invoke("win", action),
   openExternal: url => ipcRenderer.invoke("open-external", url),
   onWinState: cb => ipcRenderer.on("win-state", (e, max) => cb(max))

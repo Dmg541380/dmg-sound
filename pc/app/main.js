@@ -110,19 +110,76 @@ async function ytRelated(id) {
   harvest(up, out, seen);
   return out.slice(0, 40);
 }
-/** URL directa del mejor audio; se prueban varios clientes porque YouTube rota cuál funciona. */
-async function ytAudioUrl(id) {
-  const tube = await yt();
-  let last = null;
-  for (const client of ["IOS", "ANDROID", "WEB_EMBEDDED", "WEB"]) {
-    try {
-      const info = await tube.getBasicInfo(id, client);
-      const fmt = info.chooseFormat({ type: "audio", quality: "best" });
-      const url = typeof fmt.decipher === "function" ? fmt.decipher(tube.session.player) : fmt.url;
-      if (url) return { url, mime: (fmt.mime_type || "audio/mp4").split(";")[0] };
-    } catch (e) { last = e; }
+/* Google comprueba que el stream se baje con las mismas cabeceras del cliente
+   con el que se pidió: si se mezclan, responde 403. Por eso cada cliente lleva
+   su propio navegador declarado. */
+const CLIENTS = ["IOS", "ANDROID", "WEB_EMBEDDED", "TV_EMBEDDED", "WEB"];
+const HEADERS = {
+  IOS: { "user-agent": "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)" },
+  ANDROID: { "user-agent": "com.google.android.youtube/19.45.38 (Linux; U; Android 14) gzip" },
+  WEB_EMBEDDED: {
+    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    origin: "https://www.youtube.com", referer: "https://www.youtube.com/"
+  },
+  TV_EMBEDDED: {
+    "user-agent": "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.1 (Unlike Gecko) v8/8.8.278.8-jit gles Starboard/15",
+    origin: "https://www.youtube.com", referer: "https://www.youtube.com/"
+  },
+  WEB: {
+    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    origin: "https://www.youtube.com", referer: "https://www.youtube.com/"
   }
-  throw last || new Error("sin formato de audio");
+};
+
+/** Último fallo de YouTube Music, para poder enseñarlo en la interfaz. */
+let lastYtError = "";
+/** URL ya resuelta de cada canción: al mover la canción no se vuelve a pedir. */
+const urlCache = new Map();
+
+/** Todas las formas de obtener el audio, de la más fiable a la menos. */
+async function* ytCandidates(id, fails) {
+  const tube = await yt();
+  for (const client of CLIENTS) {
+    try {
+      const info = await tube.getBasicInfo(id, { client });
+      const fmt = info.chooseFormat({ type: "audio", quality: "best" });
+      const url = typeof fmt.decipher === "function"
+        ? await fmt.decipher(tube.session.player)
+        : fmt.url;
+      if (url) yield { url, mime: (fmt.mime_type || "audio/mp4").split(";")[0], client };
+      else fails.push(client + ": sin URL");
+    } catch (e) { fails.push(client + ": " + (e && e.message || e)); }
+  }
+}
+
+/** Segunda vía: que la propia librería baje el audio con su sesión. */
+async function ytDownload(req, res, id, fails) {
+  const tube = await yt();
+  for (const client of CLIENTS) {
+    try {
+      const info = await tube.getBasicInfo(id, { client });
+      const fmt = info.chooseFormat({ type: "audio", quality: "best" });
+      const total = Number(fmt.content_length || 0);
+      const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "") || [];
+      const start = m[1] ? parseInt(m[1], 10) : 0;
+      const end = m[2] ? parseInt(m[2], 10) : (total ? total - 1 : start + 8 * 1024 * 1024);
+      const opts = { type: "audio", quality: "best", client };
+      if (total || m[1] || m[2]) opts.range = { start, end };
+      const stream = await info.download(opts);
+      const mime = (fmt.mime_type || "audio/mp4").split(";")[0];
+      if (total) {
+        res.writeHead(206, {
+          "content-type": mime, "accept-ranges": "bytes",
+          "content-range": `bytes ${start}-${end}/${total}`, "content-length": end - start + 1
+        });
+      } else {
+        res.writeHead(200, { "content-type": mime, "accept-ranges": "none" });
+      }
+      Readable.fromWeb(stream).pipe(res);
+      return true;
+    } catch (e) { fails.push("descarga " + client + ": " + (e && e.message || e)); }
+  }
+  return false;
 }
 
 /* ------------------------------ servidor local ---------------------------- */
@@ -160,23 +217,44 @@ function sendLocal(req, res, file) {
 }
 /** Audio de YouTube Music, reenviado tal cual (con rangos) para que se pueda buscar dentro. */
 async function sendYt(req, res, id) {
-  try {
-    const { url, mime } = await ytAudioUrl(id);
-    const r = await fetch(url, {
-      headers: {
-        range: req.headers.range || "bytes=0-",
-        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-      }
-    });
-    const h = { "content-type": mime, "accept-ranges": "bytes" };
+  const range = req.headers.range || "bytes=0-";
+  const fails = [];
+
+  /** Baja el audio con las cabeceras del cliente que dio la URL. */
+  async function tryOne(c) {
+    const r = await fetch(c.url, { headers: Object.assign({ range }, HEADERS[c.client] || {}) });
+    if (!r.ok && r.status !== 206) { fails.push(c.client + " → HTTP " + r.status); return false; }
+    const h = { "content-type": c.mime, "accept-ranges": "bytes" };
     for (const k of ["content-length", "content-range"]) {
       const v = r.headers.get(k); if (v) h[k] = v;
     }
     res.writeHead(r.status === 206 ? 206 : 200, h);
     if (r.body) Readable.fromWeb(r.body).pipe(res); else res.end();
+    return true;
+  }
+
+  try {
+    const hit = urlCache.get(id);                       // al mover la canción, misma URL
+    if (hit && Date.now() - hit.at < 5 * 60 * 1000) {
+      if (await tryOne(hit)) return;
+      urlCache.delete(id);
+    }
+    for await (const c of ytCandidates(id, fails)) {
+      let ok = false;
+      try { ok = await tryOne(c); }
+      catch (e) { fails.push(c.client + " → " + (e && e.message || e)); }
+      if (ok) { urlCache.set(id, Object.assign({ at: Date.now() }, c)); return; }
+    }
+    if (await ytDownload(req, res, id, fails)) return;
+    throw new Error(fails.length ? fails.slice(0, 4).join(" · ") : "ningún cliente de YouTube devolvió audio");
   } catch (e) {
-    res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
-    res.end("YouTube Music no entregó el audio: " + (e && e.message ? e.message : e));
+    lastYtError = String(e && e.message || e);
+    if (!res.headersSent) {
+      res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
+      res.end("YouTube Music no entregó el audio: " + lastYtError);
+    } else {
+      res.end();
+    }
   }
 }
 /** Carátulas de YouTube: se reenvían para que el lienzo pueda leer sus colores. */
@@ -272,6 +350,7 @@ ipcMain.handle("yt-related", async (e, id) => {
   try { return { ok: true, items: await ytRelated(id) }; }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
+ipcMain.handle("yt-last-error", () => lastYtError);
 ipcMain.handle("win", (e, action) => {
   if (!win) return false;
   if (action === "min") win.minimize();
