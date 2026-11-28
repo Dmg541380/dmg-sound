@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="docs/logo.png" alt="DMG Sound" width="180">
+  <img src="docs/banner.gif" alt="DMG Sound: reproductor de música para Android" width="100%">
 </p>
-
-<h1 align="center">DMG Sound</h1>
 
 <p align="center">
   Reproductor de música para Android, hecho en Java, con una interfaz de vidrio minimalista<br>
