@@ -1,9 +1,26 @@
-# DMG Sound
+<p align="center">
+  <img src="docs/logo.png" alt="DMG Sound" width="180">
+</p>
 
-Reproductor de música para Android, hecho en Java, con una interfaz de vidrio minimalista y un
-motor de sonido propio que procesa el audio en tiempo real.
+<h1 align="center">DMG Sound</h1>
 
-**Desarrollado por Diego García** · versión 9.9
+<p align="center">
+  Reproductor de música para Android, hecho en Java, con una interfaz de vidrio minimalista<br>
+  y un motor de sonido propio que procesa el audio en tiempo real.
+</p>
+
+<p align="center">
+  <b>Diego García</b> · versión 9.9 ·
+  <a href="#donaciones">Donar por Nequi</a>
+</p>
+
+<p align="center">
+  <img src="docs/pantalla-1.jpg" alt="Reproductor con los mandos circulares" width="30%">
+  <img src="docs/pantalla-2.jpg" alt="El reproductor con los colores del tema" width="30%">
+  <img src="docs/pantalla-3.jpg" alt="Modo karaoke con la letra sincronizada" width="30%">
+</p>
+
+<p align="center"><sub>Maquetas del diseño, dibujadas con las medidas y los colores reales de la app.</sub></p>
 
 ---
 
