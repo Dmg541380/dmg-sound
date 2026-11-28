@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <b>Diego García</b> · versión 9.9 ·
+  <b>Diego García</b> · versión 9.9.1 ·
   <a href="#donaciones">Donar por Nequi</a>
 </p>
 
@@ -86,11 +86,16 @@ Agradecimientos: Camilo Gómez · Claude.
 
 Si la app te sirve y quieres apoyar el proyecto, puedes dejar una propina por **Nequi**:
 
-**Nequi: 3003176025** — a nombre de Diego García.
+<img src="docs/nequi-qr.png" alt="Código QR de Nequi / Bre-B de Diego García" width="220">
 
-<img src="docs/nequi-qr.png" alt="QR con el número de Nequi" width="220">
+Escanea el QR desde **Nequi** o desde tu banco (**Bre-B**), o envía a la llave:
 
-Escanea el QR o escribe el número en tu app de Nequi (*Pasar plata*).
+| | |
+|---|---|
+| **Llave Bre-B** | `@nequidie8602` |
+| **Nequi** | `3003176025` |
+
+A nombre de Diego García.
 
 Gracias de corazón: cada aporte ayuda a seguir mejorando la app.
 

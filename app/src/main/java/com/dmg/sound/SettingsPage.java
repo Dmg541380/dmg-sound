@@ -448,7 +448,7 @@ final class SettingsPage extends ScrollView {
         about.addView(donate, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 12, 0, 4));
 
-        TextView ver = Ui.text(host, "Versión 9.9", 12, Ui.MUTED, false);
+        TextView ver = Ui.text(host, "Versión 9.9.1", 12, Ui.MUTED, false);
         ver.setGravity(Gravity.CENTER);
         about.addView(ver, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 10));
@@ -467,8 +467,10 @@ final class SettingsPage extends ScrollView {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
     }
 
-    /** Número de Nequi del autor para las propinas (también está en el README del proyecto). */
+    /** Nequi del autor para las propinas (también está en el README del proyecto). */
     static final String NEQUI = "3003176025";
+    /** Llave Bre-B: sirve para enviar desde cualquier banco, no solo desde Nequi. */
+    static final String LLAVE = "@nequidie8602";
 
     /** Ventana para donar: el QR con el número, el número en grande y un botón para copiarlo. */
     private void showDonate() {
@@ -476,8 +478,8 @@ final class SettingsPage extends ScrollView {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.addView(GlassDialog.title(host, "Donar por Nequi"));
-        TextView hint = Ui.text(host, "Si la app te sirve y quieres dejar una propina, envíala por "
-                + "Nequi a este número. ¡Gracias de corazón!", 13, Ui.MUTED, false);
+        TextView hint = Ui.text(host, "Si la app te sirve y quieres dejar una propina, escanea el QR "
+                + "desde Nequi o desde tu banco (Bre-B). ¡Gracias de corazón!", 13, Ui.MUTED, false);
         hint.setGravity(Gravity.CENTER);
         col.addView(hint, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 6));
@@ -486,18 +488,25 @@ final class SettingsPage extends ScrollView {
         LinearLayout.LayoutParams qp = Ui.lp(Ui.dp(190), Ui.dp(190), 0, 6, 0, 8);
         qp.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(qr, qp);
-        TextView num = Ui.text(host, NEQUI, 26, Ui.WHITE, true);
+        TextView num = Ui.text(host, LLAVE, 24, Ui.WHITE, true);
         num.setGravity(Gravity.CENTER);
         col.addView(num, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 8));
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0));
+        TextView tel = Ui.text(host, "Nequi · " + NEQUI, 14, Ui.MUTED, false);
+        tel.setGravity(Gravity.CENTER);
+        col.addView(tel, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 8));
         final Dialog[] box = new Dialog[1];
-        col.addView(GlassDialog.item(host, "Copiar el número", Theme.accent(), v -> {
-            ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Nequi", NEQUI));
-            Toast.makeText(host, "Número copiado", Toast.LENGTH_SHORT).show();
-        }));
+        col.addView(GlassDialog.item(host, "Copiar la llave", Theme.accent(), v -> copy("Llave Bre-B", LLAVE)));
+        col.addView(GlassDialog.item(host, "Copiar el número", Ui.WHITE, v -> copy("Nequi", NEQUI)));
         col.addView(GlassDialog.item(host, "Cerrar", Ui.MUTED, v -> box[0].dismiss()));
         box[0] = GlassDialog.show(host, col);
+    }
+
+    private void copy(String label, String text) {
+        ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(label, text));
+        Toast.makeText(host, label + " copiada: " + text, Toast.LENGTH_SHORT).show();
     }
 
     /** Actualiza el estado de batería y el diagnóstico (al volver de los ajustes del sistema). */
