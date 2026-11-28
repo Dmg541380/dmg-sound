@@ -1,7 +1,7 @@
 {
   "name": "dmg-sound-pc",
   "productName": "DMG Sound",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Reproductor de musica DMG Sound para PC",
   "author": "Diego Garcia <dmg541380@users.noreply.github.com>",
   "license": "MIT",
@@ -9,18 +9,19 @@
   "scripts": {
     "start": "electron .",
     "web": "cp ../DMG-Sound-PC.html renderer/index.html",
-    "dist": "npm run pack && npm run icon && npm run nsis",
-    "pack": "npm run web && electron-builder --win --x64 --dir",
+    "dist": "npm run web && npm run bundle && npm run pack && npm run icon && npm run nsis",
+    "pack": "electron-builder --win --x64 --dir",
     "icon": "node tools/set-icon.js",
-    "nsis": "makensis -V2 -DSRC=$PWD/../dist/win-unpacked -DOUTFILE=$PWD/../dist/DMG-Sound-PC-1.0.1-instalador.exe tools/installer.nsi"
+    "nsis": "makensis -V2 -DSRC=$PWD/../dist/win-unpacked -DOUTFILE=$PWD/../dist/DMG-Sound-PC-1.0.2-instalador.exe tools/installer.nsi",
+    "bundle": "esbuild tools/yt-entry.mjs --bundle --platform=node --target=node20 --format=cjs --external:electron --legal-comments=none --outfile=vendor/youtubei.cjs"
   },
-  "dependencies": {
-    "youtubei.js": "^18.3.0"
-  },
+  "dependencies": {},
   "devDependencies": {
     "electron": "33.4.11",
     "electron-builder": "25.1.8",
-    "resedit": "^2.0.3"
+    "esbuild": "^0.25.12",
+    "resedit": "^2.0.3",
+    "youtubei.js": "^18.3.0"
   },
   "build": {
     "appId": "com.dmg.sound.pc",
@@ -34,6 +35,7 @@
       "main.js",
       "preload.js",
       "renderer/**/*",
+      "vendor/**/*",
       "build/icon.png"
     ],
     "win": {

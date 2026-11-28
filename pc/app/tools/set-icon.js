@@ -17,8 +17,8 @@ Resource.IconGroupEntry.replaceIconsForResource(
 
 const vis = Resource.VersionInfo.fromEntries(res.entries);
 const vi = vis.length ? vis[0] : Resource.VersionInfo.createEmpty();
-vi.setFileVersion(1, 0, 1, 0);
-vi.setProductVersion(1, 0, 1, 0);
+vi.setFileVersion(1, 0, 2, 0);
+vi.setProductVersion(1, 0, 2, 0);
 vi.setStringValues({ lang: 1033, codepage: 1200 }, {
   FileDescription: "DMG Sound",
   ProductName: "DMG Sound",

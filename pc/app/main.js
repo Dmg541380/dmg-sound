@@ -27,7 +27,9 @@ async function yt() {
   if (innertube) return innertube;
   if (!ytReady) {
     ytReady = (async () => {
-      const { Innertube, UniversalCache } = require("youtubei.js");
+      // youtubei.js solo se publica como modulo ES; se empaqueta a CommonJS con
+      // esbuild (npm run bundle) para poder cargarlo desde aqui y desde el asar.
+      const { Innertube, UniversalCache } = require("./vendor/youtubei.cjs");
       innertube = await Innertube.create({
         cache: new UniversalCache(false),
         generate_session_locally: true,
