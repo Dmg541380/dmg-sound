@@ -20,6 +20,24 @@ const RENDERER = path.join(__dirname, "renderer");
 let win = null;
 let port = 0;
 
+/* Un fallo de YouTube (o de la red) no debe tumbar la app con un cuadro de
+   error: se anota para poder enseñarlo en la interfaz y se sigue. */
+let lastYtError = "";
+function note(tag, e) {
+  lastYtError = tag + ": " + String((e && e.message) || e);
+  console.error("[DMG]", tag, e);
+}
+process.on("uncaughtException", e => note("fallo", e));
+process.on("unhandledRejection", e => note("fallo", e));
+
+/** Reenvía un flujo a la respuesta sin que un corte a mitad rompa nada. */
+function pipeSafe(stream, res) {
+  const rs = stream && typeof stream.pipe === "function" ? stream : Readable.fromWeb(stream);
+  rs.on("error", e => { note("flujo", e); res.destroy(); });
+  res.on("close", () => { try { rs.destroy(); } catch (e) {} });
+  rs.pipe(res);
+}
+
 /* ------------------------------ YouTube Music ----------------------------- */
 let innertube = null, ytReady = null;
 
@@ -115,32 +133,36 @@ async function ytRelated(id) {
 /* Google comprueba que el stream se baje con las mismas cabeceras del cliente
    con el que se pidió: si se mezclan, responde 403. Por eso cada cliente lleva
    su propio navegador declarado. */
-const CLIENTS = ["IOS", "ANDROID", "WEB_EMBEDDED", "TV_EMBEDDED", "WEB"];
+const CLIENTS = ["ANDROID_VR", "YTMUSIC_ANDROID", "IOS", "TV_EMBEDDED", "WEB_EMBEDDED",
+                 "ANDROID", "MWEB", "YTMUSIC", "WEB"];
+const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const COBALT = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.1 (Unlike Gecko) v8/8.8.278.8-jit gles Starboard/15";
 const HEADERS = {
+  ANDROID_VR: { "user-agent": "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12) gzip" },
+  YTMUSIC_ANDROID: { "user-agent": "com.google.android.apps.youtube.music/7.27.52 (Linux; U; Android 14) gzip" },
   IOS: { "user-agent": "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)" },
   ANDROID: { "user-agent": "com.google.android.youtube/19.45.38 (Linux; U; Android 14) gzip" },
-  WEB_EMBEDDED: {
-    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    origin: "https://www.youtube.com", referer: "https://www.youtube.com/"
-  },
-  TV_EMBEDDED: {
-    "user-agent": "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.1 (Unlike Gecko) v8/8.8.278.8-jit gles Starboard/15",
-    origin: "https://www.youtube.com", referer: "https://www.youtube.com/"
-  },
-  WEB: {
-    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    origin: "https://www.youtube.com", referer: "https://www.youtube.com/"
-  }
+  TV_EMBEDDED: { "user-agent": COBALT, origin: "https://www.youtube.com", referer: "https://www.youtube.com/" },
+  WEB_EMBEDDED: { "user-agent": CHROME, origin: "https://www.youtube.com", referer: "https://www.youtube.com/" },
+  MWEB: { "user-agent": CHROME, origin: "https://m.youtube.com", referer: "https://m.youtube.com/" },
+  YTMUSIC: { "user-agent": CHROME, origin: "https://music.youtube.com", referer: "https://music.youtube.com/" },
+  WEB: { "user-agent": CHROME, origin: "https://www.youtube.com", referer: "https://www.youtube.com/" }
 };
 
-/** Último fallo de YouTube Music, para poder enseñarlo en la interfaz. */
-let lastYtError = "";
 /** URL ya resuelta de cada canción: al mover la canción no se vuelve a pedir. */
 const urlCache = new Map();
 
 /** Todas las formas de obtener el audio, de la más fiable a la menos. */
 async function* ytCandidates(id, fails) {
   const tube = await yt();
+  // primero por la puerta de YouTube Music, que es de donde sale la canción
+  try {
+    const info = await tube.music.getInfo(id);
+    const fmt = info.chooseFormat({ type: "audio", quality: "best" });
+    const url = typeof fmt.decipher === "function" ? await fmt.decipher(tube.session.player) : fmt.url;
+    if (url) yield { url, mime: (fmt.mime_type || "audio/mp4").split(";")[0], client: "YTMUSIC" };
+  } catch (e) { fails.push("music: " + (e && e.message || e)); }
+
   for (const client of CLIENTS) {
     try {
       const info = await tube.getBasicInfo(id, { client });
@@ -177,7 +199,7 @@ async function ytDownload(req, res, id, fails) {
       } else {
         res.writeHead(200, { "content-type": mime, "accept-ranges": "none" });
       }
-      Readable.fromWeb(stream).pipe(res);
+      pipeSafe(stream, res);
       return true;
     } catch (e) { fails.push("descarga " + client + ": " + (e && e.message || e)); }
   }
@@ -210,10 +232,10 @@ function sendLocal(req, res, file) {
         "content-type": type, "accept-ranges": "bytes",
         "content-range": `bytes ${start}-${end}/${st.size}`, "content-length": end - start + 1
       });
-      fs.createReadStream(file, { start, end }).pipe(res);
+      pipeSafe(fs.createReadStream(file, { start, end }), res);
     } else {
       res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": st.size });
-      fs.createReadStream(file).pipe(res);
+      pipeSafe(fs.createReadStream(file), res);
     }
   });
 }
@@ -231,7 +253,7 @@ async function sendYt(req, res, id) {
       const v = r.headers.get(k); if (v) h[k] = v;
     }
     res.writeHead(r.status === 206 ? 206 : 200, h);
-    if (r.body) Readable.fromWeb(r.body).pipe(res); else res.end();
+    if (r.body) pipeSafe(r.body, res); else res.end();
     return true;
   }
 
@@ -264,7 +286,7 @@ async function sendArt(req, res, url) {
   try {
     const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
     res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "image/jpeg" });
-    if (r.body) Readable.fromWeb(r.body).pipe(res); else res.end();
+    if (r.body) pipeSafe(r.body, res); else res.end();
   } catch (e) { res.writeHead(502); res.end(); }
 }
 
