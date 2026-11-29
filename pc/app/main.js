@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, session: eSession } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const fsp = fs.promises;
@@ -23,9 +23,16 @@ let port = 0;
 /* Un fallo de YouTube (o de la red) no debe tumbar la app con un cuadro de
    error: se anota para poder enseñarlo en la interfaz y se sigue. */
 let lastYtError = "";
+function ytLog(msg) {
+  try {
+    const f = path.join(path.dirname(process.execPath), "dmg-yt.log");
+    fs.appendFileSync(f, new Date().toISOString() + " " + msg + "\n");
+  } catch (e) {}
+}
 function note(tag, e) {
   lastYtError = tag + ": " + String((e && e.message) || e);
   console.error("[DMG]", tag, e);
+  ytLog("[" + tag + "] " + String((e && (e.stack || e.message)) || e));
 }
 process.on("uncaughtException", e => note("fallo", e));
 process.on("unhandledRejection", e => note("fallo", e));
@@ -47,16 +54,128 @@ async function yt() {
     ytReady = (async () => {
       // youtubei.js solo se publica como modulo ES; se empaqueta a CommonJS con
       // esbuild (npm run bundle) para poder cargarlo desde aqui y desde el asar.
-      const { Innertube, UniversalCache } = require("./vendor/youtubei.cjs");
-      innertube = await Innertube.create({
-        cache: new UniversalCache(false),
-        generate_session_locally: true,
-        retrieve_player: true
-      });
+      const { Innertube, UniversalCache, Platform } = require("./vendor/youtubei.cjs");
+      // Evaluador de JavaScript para descifrar las firmas y el parametro n de los
+      // enlaces de audio (las versiones nuevas de youtubei.js lo exigen).
+      Platform.shim.eval = async (data) => new Function(data.output)();
+      // Sesión real de YouTube (visitorData auténtico): con una sesión inventada
+      // localmente YouTube niega el audio ("Streaming data not available" / 403).
+      const cookie = await ytCookie();
+      try {
+        innertube = await Innertube.create(Object.assign({
+          cache: new UniversalCache(false),
+          generate_session_locally: false,
+          retrieve_player: true
+        }, cookie ? { cookie } : {}));
+        ytLog(cookie ? "con cuenta de YouTube iniciada" : "sin cuenta de YouTube");
+        ytLog("sesión real OK, visitor=" + String(innertube.session.context.client.visitorData || "").slice(0, 12));
+      } catch (e) {
+        ytLog("sesión real falló (" + (e && e.message) + "), uso la local");
+        innertube = await Innertube.create({
+          cache: new UniversalCache(false),
+          generate_session_locally: true,
+          retrieve_player: true
+        });
+      }
       return innertube;
     })().catch(e => { ytReady = null; throw e; });
   }
   return ytReady;
+}
+
+/* ----------------------- inicio de sesión en YouTube ----------------------
+   Si YouTube pide "confirma que no eres un bot", la única salida estable es
+   usar la cuenta del usuario: se abre una ventana de Google, el usuario entra,
+   y la app usa esas cookies (guardadas solo en este PC). */
+const YT_PART = "persist:youtube";
+const FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
+async function ytCookie() {
+  try {
+    const list = await eSession.fromPartition(YT_PART).cookies.get({ url: "https://www.youtube.com" });
+    if (!list.some(c => c.name === "SAPISID" || c.name === "__Secure-3PAPISID")) return "";
+    return list.map(c => c.name + "=" + c.value).join("; ");
+  } catch (e) { return ""; }
+}
+let loginWin = null, loginAsked = false;
+function ytLogin() {
+  if (loginWin) { loginWin.focus(); return; }
+  loginWin = new BrowserWindow({
+    width: 480, height: 720, parent: win || undefined, autoHideMenuBar: true,
+    title: "DMG Sound · Inicia sesión en YouTube para reproducir",
+    webPreferences: { partition: YT_PART, contextIsolation: true, nodeIntegration: false }
+  });
+  loginWin.webContents.setUserAgent(FIREFOX);
+  const check = async () => {
+    const u = loginWin && loginWin.webContents.getURL() || "";
+    if (/^https:\/\/(www|music|m)\.youtube\.com/.test(u) && await ytCookie()) {
+      ytLog("sesión de YouTube iniciada");
+      innertube = null; ytReady = null; urlCache.clear();   // la próxima canción usa la cuenta
+      loginWin.close();
+    }
+  };
+  loginWin.webContents.on("did-navigate", check);
+  loginWin.webContents.on("did-navigate-in-page", check);
+  loginWin.on("page-title-updated", e => e.preventDefault());
+  loginWin.on("closed", () => { loginWin = null; });
+  loginWin.loadURL("https://accounts.google.com/ServiceLogin?service=youtube&continue=" +
+    encodeURIComponent("https://www.youtube.com/signin?action_handle_signin=true&next=%2F"));
+}
+
+/* ------------------------- PO Token (BotGuard) ---------------------------
+   YouTube exige una "prueba de origen" para entregar el audio a clientes web.
+   Se genera con BotGuard dentro de una ventana invisible de Chromium (un
+   navegador real), igual que hace youtube.com, y se ata a cada canción. */
+let poWin = null, poReady = null;
+function poInit() {
+  if (poReady) return poReady;
+  poReady = new Promise((resolve, reject) => {
+    poWin = new BrowserWindow({
+      show: false, width: 400, height: 300,
+      webPreferences: { partition: "persist:ytpo", webSecurity: false, backgroundThrottling: false,
+                        contextIsolation: true, nodeIntegration: false }
+    });
+    poWin.webContents.setUserAgent(CHROME);
+    poWin.on("closed", () => { poWin = null; poReady = null; });
+    poWin.webContents.once("did-finish-load", async () => {
+      try {
+        const code = fs.readFileSync(path.join(__dirname, "vendor", "bgpo.js"), "utf8");
+        await poWin.webContents.executeJavaScript(code + ";true");
+        resolve(true);
+      } catch (e) { reject(e); }
+    });
+    poWin.webContents.once("did-fail-load", (_e, c, d) => reject(new Error("carga " + c + " " + d)));
+    poWin.loadURL("https://www.youtube.com/robots.txt");
+  }).catch(e => { poReady = null; try { poWin && poWin.destroy(); } catch (x) {} throw e; });
+  return poReady;
+}
+const poCache = new Map();
+async function poToken(id) {
+  const hit = poCache.get(id);
+  if (hit && Date.now() - hit.at < 3 * 60 * 60 * 1000) return hit.tok;
+  try {
+    await poInit();
+    const tok = await Promise.race([
+      poWin.webContents.executeJavaScript("window.__dmgPo(" + JSON.stringify(id) + ")"),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("tiempo agotado")), 30000))
+    ]);
+    if (typeof tok !== "string" || tok.length < 40) throw new Error("token inválido");
+    poCache.set(id, { tok, at: Date.now() });
+    ytLog("PO token OK (" + tok.length + " chars) para " + id);
+    return tok;
+  } catch (e) {
+    ytLog("PO token falló: " + (e && e.message || e));
+    return "";
+  }
+}
+const WEB_C = new Set(["WEB", "WEB_REMIX", "MWEB", "WEB_EMBEDDED_PLAYER"]);
+function withPot(url, tok) {
+  if (!tok || !url) return url;
+  try {
+    const u = new URL(url);
+    if (u.searchParams.get("sabr") === "1" || !WEB_C.has(u.searchParams.get("c") || "")) return url;
+    u.searchParams.set("pot", tok);
+    return u.toString();
+  } catch (e) { return url; }
 }
 
 const secs = s => {
@@ -133,11 +252,12 @@ async function ytRelated(id) {
 /* Google comprueba que el stream se baje con las mismas cabeceras del cliente
    con el que se pidió: si se mezclan, responde 403. Por eso cada cliente lleva
    su propio navegador declarado. */
-const CLIENTS = ["ANDROID_VR", "YTMUSIC_ANDROID", "IOS", "TV_EMBEDDED", "WEB_EMBEDDED",
+const CLIENTS = ["TV", "ANDROID_VR", "VISIONOS", "YTMUSIC_ANDROID", "IOS", "TV_EMBEDDED", "WEB_EMBEDDED",
                  "ANDROID", "MWEB", "YTMUSIC", "WEB"];
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const COBALT = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.1 (Unlike Gecko) v8/8.8.278.8-jit gles Starboard/15";
 const HEADERS = {
+  TV: { "user-agent": COBALT, origin: "https://www.youtube.com", referer: "https://www.youtube.com/" },
   ANDROID_VR: { "user-agent": "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12) gzip" },
   YTMUSIC_ANDROID: { "user-agent": "com.google.android.apps.youtube.music/7.27.52 (Linux; U; Android 14) gzip" },
   IOS: { "user-agent": "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)" },
@@ -155,21 +275,28 @@ const urlCache = new Map();
 /** Todas las formas de obtener el audio, de la más fiable a la menos. */
 async function* ytCandidates(id, fails) {
   const tube = await yt();
+  const pot = await poToken(id);
   // primero por la puerta de YouTube Music, que es de donde sale la canción
   try {
     const info = await tube.music.getInfo(id);
     const fmt = info.chooseFormat({ type: "audio", quality: "best" });
-    const url = typeof fmt.decipher === "function" ? await fmt.decipher(tube.session.player) : fmt.url;
+    const url = withPot(typeof fmt.decipher === "function" ? await fmt.decipher(tube.session.player) : fmt.url, pot);
     if (url) yield { url, mime: (fmt.mime_type || "audio/mp4").split(";")[0], client: "YTMUSIC" };
   } catch (e) { fails.push("music: " + (e && e.message || e)); }
 
-  for (const client of CLIENTS) {
+  for (const client of (pot ? [...new Set(["YTMUSIC", "WEB", "MWEB", ...CLIENTS])] : CLIENTS)) {
     try {
-      const info = await tube.getBasicInfo(id, { client });
+      const web = ["YTMUSIC", "WEB", "MWEB", "WEB_EMBEDDED"].includes(client);
+      const info = await tube.getBasicInfo(id, pot && web ? { client, po_token: pot } : { client });
+      const ps = info.playability_status || {};
+      if (ps.status && ps.status !== "OK") {
+        ytLog("  " + client + " estado=" + ps.status + " motivo=" + (ps.reason || ""));
+        if (/bot/i.test(ps.reason || "") && !tube.session.logged_in) fails.botCheck = true;
+      }
       const fmt = info.chooseFormat({ type: "audio", quality: "best" });
-      const url = typeof fmt.decipher === "function"
+      const url = withPot(typeof fmt.decipher === "function"
         ? await fmt.decipher(tube.session.player)
-        : fmt.url;
+        : fmt.url, pot);
       if (url) yield { url, mime: (fmt.mime_type || "audio/mp4").split(";")[0], client };
       else fails.push(client + ": sin URL");
     } catch (e) { fails.push(client + ": " + (e && e.message || e)); }
@@ -190,6 +317,9 @@ async function ytDownload(req, res, id, fails) {
       const opts = { type: "audio", quality: "best", client };
       if (total || m[1] || m[2]) opts.range = { start, end };
       const stream = await info.download(opts);
+      const reader = stream.getReader();
+      const first = await reader.read();               // si YouTube rechaza, falla aquí y se prueba otro cliente
+      if (first.done || !first.value || !first.value.length) throw new Error("sin datos");
       const mime = (fmt.mime_type || "audio/mp4").split(";")[0];
       if (total) {
         res.writeHead(206, {
@@ -199,7 +329,11 @@ async function ytDownload(req, res, id, fails) {
       } else {
         res.writeHead(200, { "content-type": mime, "accept-ranges": "none" });
       }
-      pipeSafe(stream, res);
+      res.write(Buffer.from(first.value));
+      pipeSafe(new ReadableStream({
+        async pull(ctl) { const r = await reader.read(); if (r.done) ctl.close(); else ctl.enqueue(r.value); },
+        cancel() { try { reader.cancel(); } catch (e) {} }
+      }), res);
       return true;
     } catch (e) { fails.push("descarga " + client + ": " + (e && e.message || e)); }
   }
@@ -270,6 +404,11 @@ async function sendYt(req, res, id) {
       if (ok) { urlCache.set(id, Object.assign({ at: Date.now() }, c)); return; }
     }
     if (await ytDownload(req, res, id, fails)) return;
+    ytLog("FALLO " + id + "\n  " + fails.join("\n  "));
+    if (fails.botCheck) {
+      if (!loginAsked) { loginAsked = true; setImmediate(ytLogin); }
+      throw new Error("YouTube pide confirmar que no eres un bot: inicia sesión en la ventana de YouTube y vuelve a darle play");
+    }
     throw new Error(fails.length ? fails.slice(0, 4).join(" · ") : "ningún cliente de YouTube devolvió audio");
   } catch (e) {
     lastYtError = String(e && e.message || e);
@@ -349,6 +488,7 @@ app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWind
 
 /* ----------------------------------- IPC ----------------------------------- */
 ipcMain.handle("port", () => port);
+ipcMain.handle("yt-login", () => { ytLogin(); return true; });
 ipcMain.handle("pick-folder", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Elige la carpeta con tu música" });
   if (r.canceled || !r.filePaths.length) return null;
