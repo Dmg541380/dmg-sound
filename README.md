@@ -52,7 +52,7 @@ la primera vez que lo usas.
 
 ## En el PC
 
-**[Descargar DMG Sound PC 1.0.8 para Windows (instalador, 79 MB)](https://github.com/Dmg541380/dmg-sound/releases/latest/download/DMG-Sound-PC-1.0.8-instalador.exe)**
+**[Descargar DMG Sound PC 1.0.8 para Windows (instalador, 78 MB)](descargas/DMG-Sound-PC-1.0.8-instalador.exe?raw=1)**
 
 App de escritorio con ventana propia, la misma interfaz de vidrio, los tres modos de sonido y
 **YouTube Music** dentro. Se instala solo para tu usuario, sin permisos de administrador; Windows
