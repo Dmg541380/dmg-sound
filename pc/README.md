@@ -69,11 +69,35 @@ Si YouTube cambia algo por su lado, la búsqueda o la reproducción pueden falla
 actualice esa librería (`npm update youtubei.js` y volver a compilar). Es lo mismo que le pasa a
 NewPipe en el teléfono.
 
+## Karaoke y letra
+
+**Letra sincronizada**: viene de [LRCLIB](https://lrclib.net), la misma fuente que la app de Android.
+La línea que suena se ilumina, el texto se desplaza solo y al pulsar cualquier verso la canción salta
+a ese punto. Si la canción solo tiene letra sin sincronizar, se muestra como texto.
+
+**Karaoke con IA**: separa la voz del acompañamiento con el modelo
+[UVR MDX-Net Inst_HQ_3](https://github.com/Anjok07/ultimatevocalremovergui), el mismo del teléfono.
+Se descarga la primera vez (unos 64 MB) y se comprueba su SHA-256. Al terminar quedan tres botones
+—Original, Pista y Voz— que se cambian sin perder el punto de la canción.
+
+El separador es el código del teléfono (`AiSeparator.java` y `MixedFft.java`) portado a JavaScript:
+la misma FFT mezclada de 6144 puntos, la misma ventana y el mismo factor de compensación de UVR. La
+FFT nueva se comparó con la de Java y da los mismos números. Separando una pista de prueba,
+acompañamiento + voz reconstruyen la mezcla con −57,1 dB de error, que es el recorte de subgraves
+del propio UVR más el redondeo a 16 bits.
+
+Corre con ONNX Runtime para navegador, en un hilo aparte, así que la ventana sigue respondiendo y
+se puede cancelar. **Tarda**: en la máquina donde se compiló (dos núcleos flojos) unos 45 segundos
+por cada 5,5 segundos de canción; con más núcleos baja bastante. La barra dice el porcentaje y el
+tiempo que falta.
+
+El motor nativo de ONNX sería varias veces más rápido (4,2 s por ventana en esa misma máquina),
+pero se cae dentro de Electron en todas las combinaciones probadas: versiones 1.31 y 1.20 del
+motor, Electron 33 y 38, en el proceso principal y en uno hijo, con uno y con dos hilos.
+
 ## Lo que todavía no tiene
 
-- Karaoke con IA (el modelo UVR pesa 60 MB y hoy solo está en la app de Android).
 - Descargas ni listas guardadas de YouTube Music.
-- Letras sincronizadas.
 
 ## El motor de sonido en el PC
 
