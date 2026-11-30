@@ -102,10 +102,10 @@ async function run(m) {
 
     const done = w + 1;
     const elapsed = (Date.now() - t0) / 1000;
-    const left = Math.round(elapsed / done * (total - done));
+    const queda = Math.round(elapsed / done * (total - done));
     say("stage", {
       stage: "Separando la voz… " + Math.round(100 * done / total) + " %" +
-             (done < total ? " · faltan " + (left < 90 ? left + " s" : Math.ceil(left / 60) + " min") : ""),
+             (done < total ? " · faltan " + (queda < 90 ? queda + " s" : Math.ceil(queda / 60) + " min") : ""),
       progress: 0.05 + 0.93 * done / total,
       window: done, total
     });
