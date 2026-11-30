@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld("dmg", {
   modelEnsure: () => ipcRenderer.invoke("model-ensure"),
   onModelProgress: cb => ipcRenderer.on("model-progress", (e, f) => cb(f)),
   lyrics: q => ipcRenderer.invoke("lyrics", q),
+  karaokeRun: id => ipcRenderer.invoke("karaoke-run", id),
+  karaokeCancel: () => ipcRenderer.invoke("karaoke-cancel"),
+  onKaraokeProgress: cb => ipcRenderer.on("karaoke-progress", (e, m) => cb(m)),
   win: action => ipcRenderer.invoke("win", action),
   openExternal: url => ipcRenderer.invoke("open-external", url),
   onWinState: cb => ipcRenderer.on("win-state", (e, max) => cb(max))

@@ -512,6 +512,73 @@ async function lyricsFor(q) {
   }
 }
 
+/* --------------------------- karaoke: la separación -----------------------
+   El audio llega ya descodificado desde la interfaz, se guarda en un archivo
+   temporal y lo procesa otro proceso aparte, para que la ventana siga fluida. */
+const kDir = () => path.join(app.getPath("userData"), "karaoke");
+let kProc = null;
+
+function kPaths(id) {
+  const d = kDir();
+  return { pcm: path.join(d, id + ".pcm"), inst: path.join(d, id + "-pista.wav"), voice: path.join(d, id + "-voz.wav") };
+}
+/** Guarda el audio que manda la interfaz y devuelve su identificador. */
+function recvPcm(req, res) {
+  try { fs.mkdirSync(kDir(), { recursive: true }); } catch (e) {}
+  const id = "k" + Date.now().toString(36);
+  const p = kPaths(id);
+  const out = fs.createWriteStream(p.pcm);
+  req.pipe(out);
+  out.on("error", e => { note("karaoke", e); res.writeHead(500); res.end(); });
+  out.on("finish", () => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ id, bytes: fs.statSync(p.pcm).size }));
+  });
+}
+function karaokeRun(id, onProgress) {
+  return new Promise(resolve => {
+    const p = kPaths(id);
+    if (!fs.existsSync(p.pcm)) return resolve({ ok: false, error: "no encontré el audio" });
+    const job = JSON.stringify({
+      model: modelPath(), pcm: p.pcm, inst: p.inst, voice: p.voice,
+      threads: Math.max(2, Math.min(8, require("os").cpus().length))
+    });
+    const { utilityProcess } = require("electron");
+    kProc = utilityProcess.fork(path.join(__dirname, "karaoke-native.js"), [job], { stdio: "ignore" });
+    let done = false;
+    kProc.on("message", m => {
+      if (!m) return;
+      if (m.type === "progress") onProgress && onProgress(m);
+      else if (m.type === "done") {
+        done = true;
+        resolve({ ok: true, inst: "/local?p=" + encodeURIComponent(Buffer.from(p.inst).toString("base64")),
+                  voice: "/local?p=" + encodeURIComponent(Buffer.from(p.voice).toString("base64")),
+                  totalMs: m.totalMs, modelMs: m.modelMs, windows: m.windows });
+        try { kProc.kill(); } catch (e) {}
+        kProc = null;
+        try { fs.unlinkSync(p.pcm); } catch (e) {}      // el audio de entrada ya no hace falta
+      } else if (m.type === "error") {
+        done = true;
+        resolve({ ok: false, error: m.error });
+        try { kProc.kill(); } catch (e) {}
+        kProc = null;
+      }
+    });
+    kProc.on("exit", code => {
+      if (!done) resolve({ ok: false, error: code === 0 ? "el proceso terminó sin resultado" : "el proceso falló (código " + code + ")" });
+      kProc = null;
+    });
+  });
+}
+/** Borra los temporales de sesiones anteriores. */
+function karaokeClean() {
+  try {
+    for (const f of fs.readdirSync(kDir())) {
+      try { fs.unlinkSync(path.join(kDir(), f)); } catch (e) {}
+    }
+  } catch (e) {}
+}
+
 function startServer() {
   return new Promise(resolve => {
     const srv = http.createServer((req, res) => {
@@ -525,6 +592,7 @@ function startServer() {
       res.setHeader("cross-origin-embedder-policy", "require-corp");
       res.setHeader("cross-origin-resource-policy", "same-origin");
       if (p === "/" || p === "/index.html") return sendStatic(res, path.join(RENDERER, "index.html"));
+      if (p === "/karaoke-pcm" && req.method === "POST") return recvPcm(req, res);
       if (p === "/model") {
         if (!modelReady()) { res.writeHead(404); res.end("falta el modelo"); return; }
         return sendLocal(req, res, modelPath());
@@ -557,6 +625,7 @@ async function scan(dir, out, depth) {
 
 /* --------------------------------- ventana --------------------------------- */
 async function createWindow() {
+  karaokeClean();                       // temporales de la sesión anterior
   port = await startServer();
   const icon = path.join(__dirname, "build", "icon.png");
   win = new BrowserWindow({
@@ -612,6 +681,12 @@ ipcMain.handle("model-ensure", async e => {
   return await ensureModel(f => { try { win && win.webContents.send("model-progress", f); } catch (_) {} });
 });
 ipcMain.handle("lyrics", (e, q) => lyricsFor(q || {}));
+ipcMain.handle("karaoke-run", async (e, id) =>
+  await karaokeRun(id, m => { try { win && win.webContents.send("karaoke-progress", m); } catch (_) {} }));
+ipcMain.handle("karaoke-cancel", () => {
+  if (kProc) { try { kProc.kill(); } catch (e) {} kProc = null; return true; }
+  return false;
+});
 ipcMain.handle("win", (e, action) => {
   if (!win) return false;
   if (action === "min") win.minimize();
