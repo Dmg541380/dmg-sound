@@ -1076,12 +1076,24 @@ function lyricTick(){
    Separa la voz del acompañamiento con el modelo UVR, el mismo del teléfono.
    Trabaja en un hilo aparte y deja las dos pistas listas para cambiar entre
    ellas sin perder el punto de la canción.                                 */
-let kBusy = false, kCancel = false, kMode = "orig";
+let kWorker = null, kMode = "orig";
 const kmsg = (s)=>{ $("#kmsg").textContent = s || ""; };
 function kprog(f){
   const p = $("#kprog");
   p.classList.toggle("on", f != null);
   if(f != null) p.firstElementChild.style.width = Math.round(f*100)+"%";
+}
+function wavBlob(pcm, frames){
+  const bytes = frames * 4;
+  const buf = new ArrayBuffer(44 + bytes);
+  const v = new DataView(buf);
+  const str = (o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+  str(0,"RIFF"); v.setUint32(4, 36+bytes, true); str(8,"WAVE");
+  str(12,"fmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,2,true);
+  v.setUint32(24,44100,true); v.setUint32(28,44100*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true);
+  str(36,"data"); v.setUint32(40,bytes,true);
+  new Int16Array(buf, 44).set(pcm.subarray(0, frames*2));
+  return URL.createObjectURL(new Blob([buf], { type:"audio/wav" }));
 }
 /** Cambia entre original, acompañamiento y voz sin perder el segundo en que va. */
 function setKMode(mode){
@@ -1095,23 +1107,17 @@ function setKMode(mode){
   el.src = mode === "orig" ? srcOf(t) : (mode === "inst" ? t.k.inst : t.k.voice);
 }
 document.querySelectorAll("#kmode .chip").forEach(c=>c.addEventListener("click", ()=>setKMode(c.dataset.k)));
+
 function showKMode(on){
   $("#kmode").style.display = on ? "flex" : "none";
   $("#kgo").style.display = on ? "none" : "";
 }
-
-/** Quita la voz de la canción que suena. El trabajo pesado lo hace otro proceso. */
 async function karaoke(){
   const t = S.queue[S.qi];
   if(!E){ hint("El karaoke solo está en la app de escritorio"); return; }
   if(!t){ hint("Pon una canción primero"); return; }
-  if(kBusy){
-    kCancel = true;
-    await E.karaokeCancel();
-    return;
-  }
+  if(kWorker){ kWorker.postMessage({cmd:"cancel"}); kWorker.terminate(); kWorker = null; kprog(null); kmsg("Cancelado"); $("#kgo").textContent = "Quitar la voz"; return; }
 
-  kBusy = true; kCancel = false;
   $("#kgo").textContent = "Cancelar";
   try{
     // 1. el modelo, una sola vez
@@ -1121,45 +1127,49 @@ async function karaoke(){
       const r = await E.modelEnsure();
       if(!r.ok) throw new Error(r.error || "no pude descargar el modelo");
     }
-    // 2. la canción, descodificada a 44.100 Hz y en 16 bits (como en el teléfono)
-    kmsg("Leyendo la canción…"); kprog(0.02);
+    // 2. el audio de la canción, descodificado a 44.100 Hz
+    kmsg("Leyendo la canción…"); kprog(0.01);
     const ab = await (await fetch(srcOf(t))).arrayBuffer();
     const oc = new OfflineAudioContext(2, 44100, 44100);
     const dec = await oc.decodeAudioData(ab);
-    if(kCancel) throw new Error("cancelado");
-    const n = dec.length;
-    const chL = dec.getChannelData(0);
-    const chR = dec.numberOfChannels > 1 ? dec.getChannelData(1) : chL;
-    const pcm = new Int16Array(n * 2);
-    for(let i=0;i<n;i++){
-      pcm[2*i]     = Math.max(-32768, Math.min(32767, Math.round(chL[i] * 32767)));
-      pcm[2*i + 1] = Math.max(-32768, Math.min(32767, Math.round(chR[i] * 32767)));
-    }
-    // 3. al proceso que separa
-    kmsg("Preparando el modelo…"); kprog(0.04);
-    const up = await fetch("/karaoke-pcm", { method:"POST", body: pcm.buffer });
-    const { id } = await up.json();
+    const left = Float32Array.from(dec.getChannelData(0));
+    const right = Float32Array.from(dec.numberOfChannels > 1 ? dec.getChannelData(1) : dec.getChannelData(0));
+    const model = await (await fetch("/model")).arrayBuffer();
+
+    // 3. a separar, en su propio hilo
+    kmsg("Preparando el modelo…");
+    const threads = self.crossOriginIsolated ? Math.max(2, Math.min(8, navigator.hardwareConcurrency || 2)) : 1;
+    kWorker = new Worker("karaoke.worker.js");
     const t0 = Date.now();
-    const r = await E.karaokeRun(id);
-    if(!r.ok) throw new Error(kCancel ? "cancelado" : (r.error || "falló la separación"));
-    t.k = { inst:r.inst, voice:r.voice };
-    kprog(null);
-    const secs = Math.round((Date.now()-t0)/1000);
-    kmsg(`Listo en ${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")} · elige qué escuchar`);
-    showKMode(true);
-    setKMode("inst");
+    kWorker.onmessage = ev => {
+      const m = ev.data;
+      if(m.type === "stage"){ kmsg(m.stage); kprog(m.progress); }
+      else if(m.type === "error"){ kmsg("No pude separar la voz: " + m.error); kprog(null); cleanup(); }
+      else if(m.type === "cancelled"){ kprog(null); cleanup(); }
+      else if(m.type === "done"){
+        t.k = { inst: wavBlob(m.inst, m.frames), voice: wavBlob(m.voice, m.frames) };
+        kprog(null);
+        const secs = Math.round((Date.now()-t0)/1000);
+        kmsg(`Listo en ${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")} · elige qué escuchar`);
+        showKMode(true);
+        setKMode("inst");
+        cleanup();
+      }
+    };
+    kWorker.postMessage({ cmd:"run", model, left, right, threads }, [model, left.buffer, right.buffer]);
   }catch(e){
+    kmsg("No pude separar la voz: " + (e && e.message || e));
     kprog(null);
-    const why = String(e && e.message || e);
-    kmsg(why === "cancelado" ? "Cancelado" : "No pude separar la voz: " + why);
+    cleanup();
   }
-  kBusy = false; kCancel = false;
-  $("#kgo").textContent = "Quitar la voz";
+  function cleanup(){
+    if(kWorker){ kWorker.terminate(); kWorker = null; }
+    $("#kgo").textContent = "Quitar la voz";
+  }
 }
 if(E){
   $("#kgo").addEventListener("click", karaoke);
   E.onModelProgress(f => { kprog(f); kmsg("Descargando el modelo de voz… " + Math.round(f*100) + " %"); });
-  E.onKaraokeProgress(m => { if(kBusy && !kCancel){ kmsg(m.stage); kprog(m.progress); } });
 }
 
 /* --------------------------------- ajustes -------------------------------- */

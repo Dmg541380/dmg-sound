@@ -544,7 +544,14 @@ function karaokeRun(id, onProgress) {
       threads: Math.max(2, Math.min(8, require("os").cpus().length))
     });
     const { utilityProcess } = require("electron");
-    kProc = utilityProcess.fork(path.join(__dirname, "karaoke-native.js"), [job], { stdio: "ignore" });
+    kProc = utilityProcess.fork(path.join(__dirname, "karaoke-native.js"), [job], { stdio: "pipe" });
+    let childSaid = "";
+    const listen = s => s && s.on("data", d => {
+      childSaid += String(d);
+      if (childSaid.length > 2000) childSaid = childSaid.slice(-2000);
+      console.error("[DMG karaoke]", String(d).trim());
+    });
+    listen(kProc.stdout); listen(kProc.stderr);
     let done = false;
     kProc.on("message", m => {
       if (!m) return;
@@ -565,7 +572,10 @@ function karaokeRun(id, onProgress) {
       }
     });
     kProc.on("exit", code => {
-      if (!done) resolve({ ok: false, error: code === 0 ? "el proceso terminó sin resultado" : "el proceso falló (código " + code + ")" });
+      if (!done) {
+        const why = childSaid.trim().split("\n").filter(Boolean).pop() || "";
+        resolve({ ok: false, error: (code === 0 ? "el proceso terminó sin resultado" : "el proceso falló (código " + code + ")") + (why ? " — " + why : "") });
+      }
       kProc = null;
     });
   });

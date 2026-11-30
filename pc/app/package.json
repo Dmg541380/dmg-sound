@@ -9,11 +9,12 @@
   "scripts": {
     "start": "electron .",
     "web": "cp ../DMG-Sound-PC.html renderer/index.html",
-    "dist": "npm run web && npm run bundle && npm run pack && npm run icon && npm run nsis",
+    "dist": "npm run web && npm run bundle && npm run ort && npm run pack && npm run icon && npm run nsis",
     "pack": "electron-builder --win --x64 --dir",
     "icon": "node tools/set-icon.js",
     "nsis": "makensis -V2 -DSRC=$PWD/../dist/win-unpacked -DOUTFILE=$PWD/../dist/DMG-Sound-PC-1.1.0-instalador.exe tools/installer.nsi",
-    "bundle": "esbuild tools/yt-entry.mjs --bundle --platform=node --target=node20 --format=cjs --external:electron --legal-comments=none --outfile=vendor/youtubei.cjs && esbuild tools/po-entry.mjs --bundle --platform=browser --target=chrome120 --format=iife --minify --legal-comments=none --outfile=vendor/bgpo.js"
+    "bundle": "esbuild tools/yt-entry.mjs --bundle --platform=node --target=node20 --format=cjs --external:electron --legal-comments=none --outfile=vendor/youtubei.cjs && esbuild tools/po-entry.mjs --bundle --platform=browser --target=chrome120 --format=iife --minify --legal-comments=none --outfile=vendor/bgpo.js",
+    "ort": "mkdir -p renderer/ort && cp node_modules/onnxruntime-web/dist/ort.wasm.min.js node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm renderer/ort/"
   },
   "devDependencies": {
     "bgutils-js": "^4.0.3",
@@ -21,7 +22,8 @@
     "electron-builder": "25.1.8",
     "esbuild": "^0.25.12",
     "resedit": "^2.0.3",
-    "youtubei.js": "^18.3.0"
+    "youtubei.js": "^18.3.0",
+    "onnxruntime-web": "1.31.1"
   },
   "build": {
     "appId": "com.dmg.sound.pc",
@@ -34,17 +36,9 @@
     "files": [
       "main.js",
       "preload.js",
-      "karaoke-native.js",
-      "karaoke-dsp.js",
       "renderer/**/*",
       "vendor/**/*",
-      "build/icon.png",
-      "node_modules/onnxruntime-node/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/DirectML.dll",
-      "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/dxcompiler.dll"
+      "build/icon.png"
     ],
     "win": {
       "target": [
@@ -68,12 +62,6 @@
       "language": "1034",
       "artifactName": "DMG-Sound-PC-${version}-instalador.${ext}",
       "uninstallDisplayName": "DMG Sound"
-    },
-    "asarUnpack": [
-      "node_modules/onnxruntime-node/bin/**"
-    ]
-  },
-  "dependencies": {
-    "onnxruntime-node": "1.31.1"
+    }
   }
 }
