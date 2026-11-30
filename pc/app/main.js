@@ -342,7 +342,9 @@ async function ytDownload(req, res, id, fails) {
 
 /* ------------------------------ servidor local ---------------------------- */
 const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css",
-  ".png":"image/png", ".jpg":"image/jpeg", ".svg":"image/svg+xml", ".ico":"image/x-icon" };
+  ".png":"image/png", ".jpg":"image/jpeg", ".svg":"image/svg+xml", ".ico":"image/x-icon",
+  // el motor del karaoke: el navegador solo importa un modulo si llega con tipo de JavaScript
+  ".mjs":"text/javascript", ".wasm":"application/wasm", ".json":"application/json" };
 
 function sendStatic(res, file) {
   fs.readFile(file, (err, data) => {

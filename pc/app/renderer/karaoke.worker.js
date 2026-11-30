@@ -6,7 +6,7 @@
    pistas en 16 bits: el acompañamiento (para cantar encima) y la voz sola. */
 "use strict";
 
-importScripts("karaoke-dsp.js", "ort/ort.min.js");
+importScripts("karaoke-dsp.js", "ort/ort.wasm.min.js");
 
 const D = self.DmgDsp;
 let cancelled = false;
@@ -28,7 +28,8 @@ async function run(m) {
   const frames = left.length;
 
   say("stage", { stage: "Preparando el modelo…", progress: 0.02 });
-  self.ort.env.wasm.wasmPaths = "ort/";
+  // ruta absoluta: con "ort/" a secas el navegador lo toma por un nombre de módulo
+  self.ort.env.wasm.wasmPaths = new URL("ort/", self.location.href).href;
   self.ort.env.wasm.numThreads = m.threads || 1;
   self.ort.env.logLevel = "error";
 
