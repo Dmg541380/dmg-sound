@@ -181,6 +181,7 @@
   /* solo en la app de escritorio */
   .appOnly{display:none}
   body.app .tab.appOnly{display:grid}
+  body.app .btn.appOnly{display:inline-flex}
   body.app .wctl{display:flex}
   .wctl{display:none;gap:2px;margin:0 -10px 0 6px;-webkit-app-region:no-drag}
   .wctl button{
@@ -196,6 +197,20 @@
     background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px var(--edge2)
   }
   .ytbar input::placeholder{color:var(--dim)}
+  /* ------------------------------ letra y karaoke ------------------------ */
+  .kbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 6px 14px}
+  .kprog{flex:1;min-width:120px;max-width:300px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;display:none}
+  .kprog.on{display:block}
+  .kprog i{display:block;height:100%;width:0;border-radius:3px;background:var(--accent);box-shadow:0 0 12px var(--accent);transition:width .3s}
+  #kmsg{color:var(--muted);font-size:12.5px}
+  .lyr{max-width:720px;margin:0 auto;padding:6vh 10px 46vh;text-align:center}
+  .lyr p{
+    margin:0 0 16px;font-size:21px;font-weight:300;line-height:1.35;color:rgba(255,255,255,.3);
+    cursor:pointer;transition:color .25s,font-size .25s,text-shadow .25s
+  }
+  .lyr p:hover{color:rgba(255,255,255,.6)}
+  .lyr p.on{color:#fff;font-size:25px;text-shadow:0 0 26px var(--accent)}
+  .lyr.plain p{cursor:default;font-size:17px;color:rgba(255,255,255,.72);margin-bottom:8px}
   .hint{position:fixed;left:50%;bottom:calc(var(--footer) + 18px);transform:translateX(-50%);
     padding:9px 16px;border-radius:14px;font-size:12.5px;background:rgba(16,16,18,.94);
     box-shadow:inset 0 0 0 1px var(--edge2),0 10px 30px -10px #000;opacity:0;transition:opacity .25s;pointer-events:none;z-index:40}
@@ -233,6 +248,7 @@
   <button class="tab on" data-p="lib"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><i>Biblioteca</i></button>
   <button class="tab" data-p="queue"><svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h7"/><path d="M17 13l4 2.5-4 2.5z"/></svg><i>Cola</i></button>
   <button class="tab appOnly" data-p="yt"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4.5"/><path d="M10.5 9.2l4.6 2.8-4.6 2.8z"/></svg><i>YouTube Music</i></button>
+  <button class="tab" data-p="lyr"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 11h16M4 16h9"/><path d="M17 15.5a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"/><path d="M19.2 17.7V8.4"/></svg><i>Letra y karaoke</i></button>
   <button class="tab" data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg><i>Ajustes</i></button>
 </aside>
 
@@ -257,6 +273,24 @@
       <button class="btn" id="ythome">Explorar</button>
     </div>
     <div class="scroll" id="ytlist"></div>
+  </section>
+
+  <section class="pane" id="pane-lyr">
+    <div class="head"><h1>Letra y karaoke</h1><span id="lyrfrom"></span></div>
+    <div class="kbar">
+      <button class="btn appOnly" id="kgo">
+        <svg viewBox="0 0 24 24"><path d="M12 3v10.5"/><path d="M8.5 6.5L12 3l3.5 3.5"/><circle cx="9" cy="16.5" r="3"/><path d="M19 11v5.5"/><circle cx="16.5" cy="17.5" r="2.5"/></svg>
+        Quitar la voz
+      </button>
+      <div class="chips" id="kmode" style="display:none">
+        <button class="chip on" data-k="orig">Original</button>
+        <button class="chip" data-k="inst">Pista</button>
+        <button class="chip" data-k="voice">Voz</button>
+      </div>
+      <div class="kprog" id="kprog"><i></i></div>
+      <span id="kmsg"></span>
+    </div>
+    <div class="scroll" id="lyrbox"></div>
   </section>
 
   <section class="pane" id="pane-set">
@@ -775,6 +809,10 @@ function load(auto){
   if(!t.path && !t.yt){ t._u = null; objUrl = URL.createObjectURL(t.file); t._u = objUrl; }
   el.src = srcOf(t);
   showTrack(t);
+  kMode = "orig";
+  showKMode(!!t.k);
+  kmsg(t.k ? "Pistas listas · elige qué escuchar" : "");
+  loadLyrics(t);
   render();
   if(auto) el.play().catch(()=>{});
   save();
@@ -851,7 +889,8 @@ async function radio(){
 }
 el.addEventListener("ended", ()=>step(1));
 el.addEventListener("loadedmetadata", ()=>{
-  const t = S.queue[S.qi]; if(t){ t.dur = el.duration; scheduleRender(); }
+  const t = S.queue[S.qi];
+  if(t && kMode === "orig"){ t.dur = el.duration; scheduleRender(); loadLyrics(t); }
 });
 el.addEventListener("play", ()=>{ if(ctx&&ctx.state==="suspended") ctx.resume(); });
 let failRun = 0;
@@ -942,6 +981,195 @@ if(E){
     ev.preventDefault(); E.openExternal(a.href);
   }));
   ytMsg("<p>Busca una canción, o pulsa <b>Explorar</b> para ver lo que suena ahora.</p>");
+}
+
+/* ---------------------------- la letra, sincronizada ----------------------
+   Viene de LRCLIB, la misma fuente que usa la app del teléfono.            */
+const L = { key:"", lines:[], plain:null, idx:-1, busy:false };
+
+/** Convierte el formato LRC ([mm:ss.cc] texto) en líneas con su momento. */
+function parseLrc(text){
+  const out = [];
+  for(const raw of String(text).split(/\r?\n/)){
+    const tags = raw.match(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g);
+    if(!tags) continue;
+    const words = raw.replace(/\[[^\]]*\]/g, "").trim();
+    for(const tag of tags){
+      const m = /\[(\d+):(\d+(?:[.:]\d+)?)\]/.exec(tag);
+      if(!m) continue;
+      out.push({ t: parseInt(m[1],10)*60 + parseFloat(m[2].replace(":",".")), s: words });
+    }
+  }
+  return out.sort((a,b)=>a.t-b.t);
+}
+function lyrMsg(html){ $("#lyrbox").innerHTML = `<div class="empty">${html}</div>`; }
+function paintLyrics(){
+  const box = $("#lyrbox");
+  box.textContent = "";
+  const wrap = document.createElement("div");
+  wrap.className = "lyr" + (L.lines.length ? "" : " plain");
+  if(L.lines.length){
+    L.lines.forEach((ln,i)=>{
+      const p = document.createElement("p");
+      p.textContent = ln.s || "♪";
+      p.addEventListener("click", ()=>{ if(el.duration) el.currentTime = ln.t; });
+      wrap.appendChild(p);
+    });
+  }else{
+    for(const s of (L.plain||"").split(/\r?\n/)){
+      const p = document.createElement("p");
+      p.textContent = s || " ";
+      wrap.appendChild(p);
+    }
+  }
+  box.appendChild(wrap);
+  L.idx = -1;
+}
+async function loadLyrics(t){
+  if(!t){ L.key=""; L.lines=[]; L.plain=null; lyrMsg("<p>Pon una canción y aquí sale su letra.</p>"); return; }
+  const key = (t.title||"")+"|"+(t.artist||"");
+  if(key === L.key || L.busy) return;
+  L.key = key; L.lines = []; L.plain = null; L.idx = -1;
+  $("#lyrfrom").textContent = "";
+  lyrMsg("<p>Buscando la letra…</p>");
+  L.busy = true;
+  const q = { title:t.title, artist:t.artist, album:t.album||"", duration:t.dur || el.duration || 0 };
+  let r;
+  try{
+    r = E ? await E.lyrics(q)
+          : await (await fetch("https://lrclib.net/api/get?track_name="+encodeURIComponent(q.title)+
+                               "&artist_name="+encodeURIComponent(q.artist)+
+                               (q.duration?("&duration="+Math.round(q.duration)):""))).json()
+                 .then(o=>({ ok:!!(o.syncedLyrics||o.plainLyrics), synced:o.syncedLyrics, plain:o.plainLyrics }));
+  }catch(e){ r = { ok:false, error:String(e && e.message || e) }; }
+  L.busy = false;
+  if(S.queue[S.qi] !== t) return;                       // cambió de canción mientras buscaba
+  if(!r || !r.ok){
+    lyrMsg(`<h2>Sin letra</h2><p>LRCLIB no tiene la letra de «${t.title}».${r&&r.error?" ("+r.error+")":""}</p>`);
+    return;
+  }
+  if(r.synced) L.lines = parseLrc(r.synced);
+  L.plain = r.plain || "";
+  if(!L.lines.length && !L.plain){ lyrMsg("<p>La letra vino vacía.</p>"); return; }
+  $("#lyrfrom").textContent = L.lines.length ? "sincronizada · LRCLIB" : "sin sincronizar · LRCLIB";
+  paintLyrics();
+}
+/** Marca la línea que suena y la mantiene a la vista. */
+function lyricTick(){
+  if(!L.lines.length || !$("#pane-lyr").classList.contains("on")) return;
+  const now = el.currentTime + 0.25;
+  let i = L.idx;
+  if(i < 0 || now < L.lines[i].t) i = -1;
+  while(i + 1 < L.lines.length && L.lines[i+1].t <= now) i++;
+  if(i === L.idx) return;
+  L.idx = i;
+  const ps = $("#lyrbox").querySelectorAll(".lyr p");
+  ps.forEach((p,k)=>p.classList.toggle("on", k === i));
+  if(i >= 0 && ps[i]){
+    const box = $("#lyrbox");
+    const top = ps[i].offsetTop - box.clientHeight * 0.42;
+    box.scrollTo({ top, behavior:"smooth" });
+  }
+}
+
+/* --------------------------------- karaoke --------------------------------
+   Separa la voz del acompañamiento con el modelo UVR, el mismo del teléfono.
+   Trabaja en un hilo aparte y deja las dos pistas listas para cambiar entre
+   ellas sin perder el punto de la canción.                                 */
+let kWorker = null, kMode = "orig";
+const kmsg = (s)=>{ $("#kmsg").textContent = s || ""; };
+function kprog(f){
+  const p = $("#kprog");
+  p.classList.toggle("on", f != null);
+  if(f != null) p.firstElementChild.style.width = Math.round(f*100)+"%";
+}
+function wavBlob(pcm, frames){
+  const bytes = frames * 4;
+  const buf = new ArrayBuffer(44 + bytes);
+  const v = new DataView(buf);
+  const str = (o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+  str(0,"RIFF"); v.setUint32(4, 36+bytes, true); str(8,"WAVE");
+  str(12,"fmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,2,true);
+  v.setUint32(24,44100,true); v.setUint32(28,44100*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true);
+  str(36,"data"); v.setUint32(40,bytes,true);
+  new Int16Array(buf, 44).set(pcm.subarray(0, frames*2));
+  return URL.createObjectURL(new Blob([buf], { type:"audio/wav" }));
+}
+/** Cambia entre original, acompañamiento y voz sin perder el segundo en que va. */
+function setKMode(mode){
+  const t = S.queue[S.qi];
+  if(!t || !t.k || mode === kMode) return;
+  kMode = mode;
+  document.querySelectorAll("#kmode .chip").forEach(c=>c.classList.toggle("on", c.dataset.k === mode));
+  const at = el.currentTime, playing = !el.paused;
+  const once = ()=>{ el.currentTime = at; if(playing) el.play().catch(()=>{}); el.removeEventListener("loadedmetadata", once); };
+  el.addEventListener("loadedmetadata", once);
+  el.src = mode === "orig" ? srcOf(t) : (mode === "inst" ? t.k.inst : t.k.voice);
+}
+document.querySelectorAll("#kmode .chip").forEach(c=>c.addEventListener("click", ()=>setKMode(c.dataset.k)));
+
+function showKMode(on){
+  $("#kmode").style.display = on ? "flex" : "none";
+  $("#kgo").style.display = on ? "none" : "";
+}
+async function karaoke(){
+  const t = S.queue[S.qi];
+  if(!E){ hint("El karaoke solo está en la app de escritorio"); return; }
+  if(!t){ hint("Pon una canción primero"); return; }
+  if(kWorker){ kWorker.postMessage({cmd:"cancel"}); kWorker.terminate(); kWorker = null; kprog(null); kmsg("Cancelado"); $("#kgo").textContent = "Quitar la voz"; return; }
+
+  $("#kgo").textContent = "Cancelar";
+  try{
+    // 1. el modelo, una sola vez
+    if(!await E.modelReady()){
+      kmsg("Descargando el modelo de voz (64 MB), solo esta vez…");
+      kprog(0);
+      const r = await E.modelEnsure();
+      if(!r.ok) throw new Error(r.error || "no pude descargar el modelo");
+    }
+    // 2. el audio de la canción, descodificado a 44.100 Hz
+    kmsg("Leyendo la canción…"); kprog(0.01);
+    const ab = await (await fetch(srcOf(t))).arrayBuffer();
+    const oc = new OfflineAudioContext(2, 44100, 44100);
+    const dec = await oc.decodeAudioData(ab);
+    const left = Float32Array.from(dec.getChannelData(0));
+    const right = Float32Array.from(dec.numberOfChannels > 1 ? dec.getChannelData(1) : dec.getChannelData(0));
+    const model = await (await fetch("/model")).arrayBuffer();
+
+    // 3. a separar, en su propio hilo
+    kmsg("Preparando el modelo…");
+    const threads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+    kWorker = new Worker("karaoke.worker.js");
+    const t0 = Date.now();
+    kWorker.onmessage = ev => {
+      const m = ev.data;
+      if(m.type === "stage"){ kmsg(m.stage); kprog(m.progress); }
+      else if(m.type === "error"){ kmsg("No pude separar la voz: " + m.error); kprog(null); cleanup(); }
+      else if(m.type === "cancelled"){ kprog(null); cleanup(); }
+      else if(m.type === "done"){
+        t.k = { inst: wavBlob(m.inst, m.frames), voice: wavBlob(m.voice, m.frames) };
+        kprog(null);
+        const secs = Math.round((Date.now()-t0)/1000);
+        kmsg(`Listo en ${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")} · elige qué escuchar`);
+        showKMode(true);
+        setKMode("inst");
+        cleanup();
+      }
+    };
+    kWorker.postMessage({ cmd:"run", model, left, right, threads }, [model, left.buffer, right.buffer]);
+  }catch(e){
+    kmsg("No pude separar la voz: " + (e && e.message || e));
+    kprog(null);
+    cleanup();
+  }
+  function cleanup(){
+    if(kWorker){ kWorker.terminate(); kWorker = null; }
+    $("#kgo").textContent = "Quitar la voz";
+  }
+}
+if(E){
+  $("#kgo").addEventListener("click", karaoke);
+  E.onModelProgress(f => { kprog(f); kmsg("Descargando el modelo de voz… " + Math.round(f*100) + " %"); });
 }
 
 /* --------------------------------- ajustes -------------------------------- */
@@ -1287,7 +1515,7 @@ function frame(){
   energyTick();
   const go = 0.7 + 0.55*S.energy;
   if(Math.abs(go-lastGlow)>0.03){ lastGlow=go; glow.style.opacity = go.toFixed(2); }
-  drawLogo(); drawOrb(); drawBeam(); drawSpec();
+  drawLogo(); drawOrb(); drawBeam(); drawSpec(); lyricTick();
   dVol.draw(); dSnd.draw();
   const t = fmt(el.currentTime)+" · "+fmt(el.duration||0);
   if(t!==lastTime){ lastTime=t; $("#time").textContent=t; }
@@ -1343,6 +1571,8 @@ $("#shuf").classList.toggle("on", S.shuffle);
 $("#rep").classList.toggle("on", S.repeat>0);
 document.querySelectorAll("#tmode .chip").forEach(x=>x.classList.toggle("on", x.dataset.m===T.mode));
 applyTheme();
+showKMode(false);
+lyrMsg("<p>Pon una canción y aquí sale su letra.</p>");
 render();
 requestAnimationFrame(frame);
 restoreDir();

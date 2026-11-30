@@ -429,6 +429,87 @@ async function sendArt(req, res, url) {
   } catch (e) { res.writeHead(502); res.end(); }
 }
 
+/* ------------------------------ karaoke: modelo ---------------------------
+   El mismo modelo y la misma huella que la app de Android. Se baja una vez
+   (unos 64 MB), se comprueba su SHA-256 y se guarda junto a los datos de la
+   app; si la huella no cuadra, se borra y no se usa. */
+const MODEL_URL = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Inst_HQ_3.onnx";
+const MODEL_BYTES = 66759214;
+const MODEL_SHA256 = "317554b07fe1ea5279a77f2b1520a41ea4b93432560c4ffd08792c30fddf9adc";
+const modelPath = () => path.join(app.getPath("userData"), "UVR-MDX-NET-Inst_HQ_3.onnx");
+
+function modelReady() {
+  try { return fs.statSync(modelPath()).size === MODEL_BYTES; } catch (e) { return false; }
+}
+let downloading = null;
+async function ensureModel(onProgress) {
+  if (modelReady()) return { ok: true };
+  if (downloading) return downloading;
+  downloading = (async () => {
+    const dest = modelPath(), part = dest + ".part";
+    try {
+      const r = await fetch(MODEL_URL, { headers: { "user-agent": "DMGSoundPC/1.1" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const total = Number(r.headers.get("content-length")) || MODEL_BYTES;
+      const out = fs.createWriteStream(part);
+      const hash = require("crypto").createHash("sha256");
+      let got = 0, lastSaid = 0;
+      for await (const chunk of Readable.fromWeb(r.body)) {
+        hash.update(chunk);
+        got += chunk.length;
+        out.write(chunk);
+        if (got - lastSaid > 1 << 20) { lastSaid = got; onProgress && onProgress(got / total); }
+      }
+      await new Promise((ok, bad) => out.end(err => err ? bad(err) : ok()));
+      const sum = hash.digest("hex");
+      if (sum !== MODEL_SHA256) {
+        fs.unlinkSync(part);
+        throw new Error("el modelo descargado no coincide con la versión esperada");
+      }
+      fs.renameSync(part, dest);
+      return { ok: true };
+    } catch (e) {
+      try { fs.existsSync(part) && fs.unlinkSync(part); } catch (_) {}
+      return { ok: false, error: String(e && e.message || e) };
+    } finally { downloading = null; }
+  })();
+  return downloading;
+}
+
+/* -------------------------------- la letra --------------------------------
+   LRCLIB, la misma fuente que usa la app de Android. */
+async function lyricsFor(q) {
+  const base = "https://lrclib.net/api/";
+  const ua = { "user-agent": "DMGSoundPC/1.1 (https://github.com/Dmg541380/dmg-sound)" };
+  const enc = encodeURIComponent;
+  const dur = Math.round(Number(q.duration) || 0);
+  const pick = o => o && (o.syncedLyrics || o.plainLyrics)
+    ? { synced: o.syncedLyrics || null, plain: o.plainLyrics || null,
+        title: o.trackName || "", artist: o.artistName || "" }
+    : null;
+  try {
+    let url = base + "get?track_name=" + enc(q.title || "") + "&artist_name=" + enc(q.artist || "");
+    if (q.album) url += "&album_name=" + enc(q.album);
+    if (dur > 0) url += "&duration=" + dur;
+    let r = await fetch(url, { headers: ua });
+    if (r.ok) {
+      const hit = pick(await r.json());
+      if (hit) return { ok: true, ...hit };
+    }
+    r = await fetch(base + "search?q=" + enc(((q.title || "") + " " + (q.artist || "")).trim()), { headers: ua });
+    if (!r.ok) return { ok: false, error: "HTTP " + r.status };
+    const list = await r.json();
+    if (!Array.isArray(list) || !list.length) return { ok: false, error: "sin resultados" };
+    // la más parecida en duración, y entre esas, la que venga sincronizada
+    const score = o => (o.syncedLyrics ? 0 : 50) + (dur > 0 ? Math.abs((o.duration || 0) - dur) : 0);
+    list.sort((a, b) => score(a) - score(b));
+    const hit = pick(list[0]);
+    return hit ? { ok: true, ...hit } : { ok: false, error: "sin letra" };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) };
+  }
+}
+
 function startServer() {
   return new Promise(resolve => {
     const srv = http.createServer((req, res) => {
@@ -436,7 +517,16 @@ function startServer() {
       try { u = new URL(req.url, "http://127.0.0.1"); } catch (e) { res.writeHead(400); res.end(); return; }
       res.setHeader("access-control-allow-origin", "*");
       const p = u.pathname;
+      // el karaoke usa varios hilos dentro del navegador, y para eso Chromium
+      // exige que la página esté aislada del resto de la web
+      res.setHeader("cross-origin-opener-policy", "same-origin");
+      res.setHeader("cross-origin-embedder-policy", "require-corp");
+      res.setHeader("cross-origin-resource-policy", "same-origin");
       if (p === "/" || p === "/index.html") return sendStatic(res, path.join(RENDERER, "index.html"));
+      if (p === "/model") {
+        if (!modelReady()) { res.writeHead(404); res.end("falta el modelo"); return; }
+        return sendLocal(req, res, modelPath());
+      }
       if (p === "/local") {
         const f = Buffer.from(u.searchParams.get("p") || "", "base64").toString("utf8");
         return sendLocal(req, res, f);
@@ -515,6 +605,11 @@ ipcMain.handle("yt-related", async (e, id) => {
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 ipcMain.handle("yt-last-error", () => lastYtError);
+ipcMain.handle("model-ready", () => modelReady());
+ipcMain.handle("model-ensure", async e => {
+  return await ensureModel(f => { try { win && win.webContents.send("model-progress", f); } catch (_) {} });
+});
+ipcMain.handle("lyrics", (e, q) => lyricsFor(q || {}));
 ipcMain.handle("win", (e, action) => {
   if (!win) return false;
   if (action === "min") win.minimize();
