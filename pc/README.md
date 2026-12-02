@@ -3,7 +3,7 @@
 La versión de escritorio de DMG Sound. Viene de dos formas:
 
 - **App de Windows** (`pc/app`): ventana propia, icono en el menú Inicio y **YouTube Music** dentro.
-  Se instala con `DMG-Sound-PC-1.1.0-instalador.exe`.
+  Se instala con `DMG-Sound-PC-1.2.0-instalador.exe`.
 - **Un solo archivo HTML** (`DMG-Sound-PC.html`): se abre en Chrome sin instalar nada, con la música
   del equipo. Es la misma interfaz, sin YouTube Music.
 
@@ -13,7 +13,7 @@ La versión de escritorio de DMG Sound. Viene de dos formas:
 
 ## Instalar en Windows
 
-1. Ejecuta `DMG-Sound-PC-1.1.0-instalador.exe`.
+1. Ejecuta `DMG-Sound-PC-1.2.0-instalador.exe`.
 2. Windows mostrará el aviso de «editor desconocido» (el instalador no está firmado: firmar cuesta
    dinero y hay que hacerlo con un certificado a tu nombre). Pulsa **Más información › Ejecutar de
    todas formas**.
@@ -26,6 +26,12 @@ Para desinstalar: Configuración › Aplicaciones › DMG Sound.
 - **Biblioteca** desde cualquier carpeta del equipo, con búsqueda, cola, aleatorio y repetición.
   La app recuerda la carpeta y la vuelve a leer al abrir.
 - **YouTube Music**: busca canciones, reproduce, y al terminar sigue sola con canciones parecidas.
+- **Listas sugeridas**: por momento (deporte, trabajo, descanso, gamer, fiesta, carretera, romántica,
+  estudio), por género (clásicos del rock, rock en español, pop, techno, reggaetón, salsa, vallenato,
+  hip-hop, baladas, electrónica) y «lo nuevo». Al abrir la app por primera vez pregunta tu edad —se
+  puede dejar sin responder— y con ella añade la música de tus años: la de cuando tenías 16, la de tu
+  década y la de tu infancia. La edad se queda en el equipo. Cada lista es una búsqueda, no una lista
+  fija de canciones, así que siempre trae lo que hay ahora.
 - **Etiquetas ID3** leídas del propio archivo: título, artista, álbum y carátula.
 - **Interfaz de vidrio** igual que en el teléfono: carátula en esfera, anillo de tiempo con la bolita
   de luz que late con la música, mandos circulares de volumen y sonido, botón con el haz girando y

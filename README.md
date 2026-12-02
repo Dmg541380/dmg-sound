@@ -39,6 +39,10 @@
 - **Interfaz de vidrio**: carátulas en esfera, anillo de tiempo con una bolita de luz que late con
   la música, mandos circulares de volumen y sonido, y barra inferior de vidrio esmerilado.
 - **Mini reproductor flotante** sobre otras apps, con varios estilos.
+- **Listas sugeridas**: en la búsqueda aparecen listas por momento (deporte, trabajo, descanso,
+  gamer, fiesta, carretera) y por género (clásicos del rock, pop, techno, reggaetón, salsa,
+  vallenato…), más «lo nuevo». Si le dices tu edad, te arma además la música de tus años. Cada
+  lista es una búsqueda en YouTube Music, así que nunca se queda vieja.
 - **Temas y colores**: eliges uno o varios colores y tiñen toda la interfaz.
 - **Modo fiesta**, temporizador de descanso, mezcla entre canciones y perfiles de audífonos.
 
@@ -52,7 +56,7 @@ la primera vez que lo usas.
 
 ## En el PC
 
-**[Descargar DMG Sound PC 1.1.0 para Windows (instalador, 78 MB)](descargas/DMG-Sound-PC-1.1.0-instalador.exe?raw=1)**
+**[Descargar DMG Sound PC 1.2.0 para Windows (instalador, 78 MB)](descargas/DMG-Sound-PC-1.2.0-instalador.exe?raw=1)**
 
 App de escritorio con ventana propia, la misma interfaz de vidrio, los tres modos de sonido y
 **YouTube Music** dentro. Se instala solo para tu usuario, sin permisos de administrador; Windows

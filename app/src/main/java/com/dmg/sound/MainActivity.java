@@ -187,6 +187,14 @@ public class MainActivity extends Activity {
 
         backdrop.setAccent(Theme.accent());
         showTab(startTab);
+        // la primera vez se pregunta la edad, para sugerir la música de sus años
+        if (!Mixes.asked(this)) {
+            root.postDelayed(() -> {
+                if (!isFinishing() && !Mixes.asked(this)) {
+                    SearchPage.askAge(this, () -> search.showLists());
+                }
+            }, 1200);
+        }
         if (startTab == TAB_SETTINGS) {
             final int y = startSettingsScroll;
             settings.post(() -> settings.scrollTo(0, y));

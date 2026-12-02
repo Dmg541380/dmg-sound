@@ -1,6 +1,8 @@
 package com.dmg.sound;
 
+import android.app.Dialog;
 import android.content.Context;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,13 +18,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Búsqueda en YouTube Music. */
+/** Búsqueda en YouTube Music, con listas sugeridas mientras no se busca nada. */
 final class SearchPage extends LinearLayout {
-
-    private static final String[] GENRES = {
-            "Éxitos del momento", "Reggaetón", "Pop latino", "Salsa", "Vallenato",
-            "Rock en español", "Electrónica", "Hip-hop", "Baladas", "Clásica"
-    };
 
     private final MainActivity host;
     private final EditText input;
@@ -59,24 +56,6 @@ final class SearchPage extends LinearLayout {
         addView(input, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 8));
 
-        HorizontalScrollView chips = new HorizontalScrollView(host);
-        chips.setHorizontalScrollBarEnabled(false);
-        LinearLayout chipRow = new LinearLayout(host);
-        chipRow.setOrientation(HORIZONTAL);
-        for (final String g : GENRES) {
-            TextView chip = Ui.text(host, g, 14, Ui.WHITE, false);
-            chip.setBackground(Ui.glass(18, Ui.fill(), Ui.stroke()));
-            chip.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
-            chip.setOnClickListener(v -> {
-                input.setText(g);
-                search(g);
-            });
-            chipRow.addView(chip, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 8, 0));
-        }
-        chips.addView(chipRow);
-        addView(chips);
-
         status = Ui.text(host, "", 14, Ui.MUTED, false);
         status.setGravity(Gravity.CENTER_VERTICAL);
         addView(status, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -91,17 +70,130 @@ final class SearchPage extends LinearLayout {
         addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        status.setText("Elige un género o escribe lo que quieres escuchar.");
+        showLists();
+    }
+
+    /** Vuelve a las listas sugeridas (al entrar y al borrar la búsqueda). */
+    void showLists() {
+        ticket++;
+        results.removeAllViews();
+        status.setText("Elige una lista o escribe lo que quieres escuchar.");
+
+        int age = Mixes.age(host);
+        section("Para ti", Mixes.forYou(host));
+        section("Momentos", Mixes.moments());
+        section("Géneros", Mixes.genres());
+
+        TextView edad = Ui.text(host,
+                age > 0 ? "Tengo " + age + " años · cambiar" : "Dime tu edad y te armo la música de tus años",
+                13, Theme.accent(), false);
+        edad.setPadding(Ui.dp(4), Ui.dp(10), Ui.dp(4), Ui.dp(4));
+        edad.setOnClickListener(v -> askAge(host, this::showLists));
+        results.addView(edad);
+    }
+
+    /** Un título y su fila de listas, que se desliza de lado. */
+    private void section(String title, List<Mixes.Mix> mixes) {
+        if (mixes.isEmpty()) return;
+        TextView t = Ui.text(host, title, 18, Ui.WHITE, true);
+        t.setPadding(Ui.dp(2), Ui.dp(14), 0, Ui.dp(8));
+        results.addView(t);
+
+        HorizontalScrollView row = new HorizontalScrollView(host);
+        row.setHorizontalScrollBarEnabled(false);
+        row.setClipToPadding(false);
+        LinearLayout line = new LinearLayout(host);
+        line.setOrientation(HORIZONTAL);
+        for (final Mixes.Mix m : mixes) line.addView(card(m));
+        row.addView(line);
+        results.addView(row);
+    }
+
+    /** Una lista: nombre grande en su color y una línea de ayuda debajo. */
+    private View card(final Mixes.Mix m) {
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(VERTICAL);
+        box.setBackground(Ui.glass(18, Ui.fill(), Ui.stroke()));
+        box.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
+        box.setMinimumWidth(Ui.dp(152));
+        box.setMinimumHeight(Ui.dp(84));
+
+        View dot = new View(host);
+        dot.setBackground(Ui.glass(99, m.color, 0));
+        box.addView(dot, Ui.lp(Ui.dp(26), Ui.dp(4), 0, 0, 0, 10));
+
+        box.addView(Ui.oneLine(host, m.name, 16, Ui.WHITE, true));
+        TextView note = Ui.text(host, m.note, 11.5f, Ui.MUTED, false);
+        box.addView(note, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 0));
+
+        box.setOnClickListener(v -> {
+            input.setText(m.name);
+            search(m.query, m.name);
+        });
+        LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 10, 0);
+        box.setLayoutParams(lp);
+        return box;
+    }
+
+    /** Pregunta la edad. Se puede dejar sin responder. */
+    static void askAge(final MainActivity host, final Runnable after) {
+        final Dialog[] box = new Dialog[1];
+        LinearLayout col = new LinearLayout(host);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.addView(GlassDialog.title(host, "¿Qué edad tienes?"));
+
+        TextView hint = Ui.text(host,
+                "Solo sirve para sugerirte la música de tus años. Se queda en el teléfono.",
+                13, Ui.MUTED, false);
+        hint.setGravity(Gravity.CENTER);
+        col.addView(hint, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 8));
+
+        final EditText edad = new EditText(host);
+        edad.setHint("Edad");
+        edad.setHintTextColor(Ui.MUTED);
+        edad.setTextColor(Ui.WHITE);
+        edad.setTextSize(22);
+        edad.setGravity(Gravity.CENTER);
+        edad.setSingleLine(true);
+        edad.setInputType(InputType.TYPE_CLASS_NUMBER);
+        edad.setBackground(Ui.glass(16, Ui.fill(), Ui.stroke()));
+        edad.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
+        int tengo = Mixes.age(host);
+        if (tengo > 0) edad.setText(String.valueOf(tengo));
+        col.addView(edad, Ui.lp(Ui.dp(140), ViewGroup.LayoutParams.WRAP_CONTENT, 0, 4, 0, 10));
+
+        col.addView(GlassDialog.item(host, "Listo", Theme.accent(), v -> {
+            int n = 0;
+            try { n = Integer.parseInt(edad.getText().toString().trim()); } catch (Exception e) { n = 0; }
+            if (n > 0) Mixes.setAge(host, n); else Mixes.markAsked(host);
+            box[0].dismiss();
+            if (after != null) after.run();
+        }));
+        col.addView(GlassDialog.item(host, "Prefiero no decirlo", Ui.MUTED, v -> {
+            Mixes.markAsked(host);
+            box[0].dismiss();
+            if (after != null) after.run();
+        }));
+        box[0] = GlassDialog.show(host, col);
     }
 
     private void search(String raw) {
+        search(raw, null);
+    }
+
+    private void search(String raw, final String titulo) {
         final String q = raw == null ? "" : raw.trim();
-        if (q.isEmpty()) return;
+        if (q.isEmpty()) { showLists(); return; }
         InputMethodManager imm =
                 (InputMethodManager) host.getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
 
         final int mine = ++ticket;
+        results.removeAllViews();
         status.setText("Buscando…");
         exec.execute(() -> {
             try {
@@ -110,9 +202,11 @@ final class SearchPage extends LinearLayout {
                     if (mine != ticket) return;
                     if (found.isEmpty()) {
                         results.removeAllViews();
-                        status.setText("Sin resultados para \"" + q + "\".");
+                        status.setText("Sin resultados para \"" + (titulo != null ? titulo : q) + "\".");
                     } else {
-                        status.setText(found.size() + " canciones");
+                        status.setText(titulo != null
+                                ? titulo + " · " + found.size() + " canciones"
+                                : found.size() + " canciones");
                         TrackRows.fill(results, found, host);
                     }
                 });

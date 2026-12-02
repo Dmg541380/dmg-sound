@@ -197,6 +197,36 @@
     background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px var(--edge2)
   }
   .ytbar input::placeholder{color:var(--dim)}
+  /* ------------------------------ listas sugeridas ----------------------- */
+  .mixsec h3{margin:20px 2px 10px;font-size:17px;font-weight:500}
+  .mixrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(174px,1fr));gap:12px}
+  .mixcard{
+    text-align:left;border:0;cursor:pointer;color:#fff;font:inherit;padding:14px 16px;border-radius:18px;
+    background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
+    box-shadow:inset 0 0 0 1px var(--edge2);transition:transform .14s,box-shadow .18s;
+  }
+  .mixcard:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),0 12px 28px -16px #000}
+  .mixcard:active{transform:scale(.98)}
+  .mixcard i{display:block;width:30px;height:4px;border-radius:3px;margin-bottom:12px}
+  .mixcard b{display:block;font-size:15.5px;font-weight:550}
+  .mixcard span{display:block;color:var(--dim);font-size:11.5px;margin-top:3px}
+  .mixedad{margin:22px 2px 6px;color:var(--dim);font-size:12.5px}
+  .mixedad button{background:none;border:0;padding:0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline}
+  .modal{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(0,0,0,.55);backdrop-filter:blur(8px)}
+  .modal.on{display:grid}
+  .modal .box{
+    width:350px;max-width:90vw;padding:26px;border-radius:28px;text-align:center;
+    background:linear-gradient(180deg,rgba(30,30,34,.98),rgba(16,16,19,.98));
+    box-shadow:inset 0 0 0 1px var(--edge2),0 30px 80px -30px #000;
+  }
+  .modal h2{margin:0 0 6px;font-size:21px;font-weight:400}
+  .modal p{margin:0 0 18px;color:var(--muted);font-size:12.5px;line-height:1.55}
+  .modal input{
+    width:118px;height:54px;text-align:center;font:inherit;font-size:25px;font-weight:300;color:#fff;
+    border:0;outline:0;border-radius:16px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--edge2);
+  }
+  .modal .row{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:20px;flex-wrap:wrap}
+
   /* ------------------------------ letra y karaoke ------------------------ */
   .kbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 6px 14px}
   .kprog{flex:1;min-width:120px;max-width:300px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;display:none}
@@ -227,7 +257,7 @@
 
 <header>
   <canvas id="logo"></canvas>
-  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.1.0</span></div>
+  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.2.0</span></div>
   <div class="sp"></div>
   <div class="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -361,6 +391,18 @@
     <canvas id="dSnd" title="Modo de sonido"></canvas>
   </div>
 </footer>
+
+<div class="modal" id="ageModal">
+  <div class="box">
+    <h2>¿Qué edad tienes?</h2>
+    <p>Solo sirve para sugerirte la música de tus años. Se queda en este equipo y no se manda a ningún sitio.</p>
+    <input id="ageIn" type="number" min="1" max="110" placeholder="Edad" autocomplete="off">
+    <div class="row">
+      <button class="btn" id="ageOk">Listo</button>
+      <button class="chip" id="ageNo">Prefiero no decirlo</button>
+    </div>
+  </div>
+</div>
 
 <div class="hint" id="hint"></div>
 <input type="file" id="fallback" multiple webkitdirectory directory accept="audio/*" style="display:none">
@@ -943,6 +985,108 @@ function ytTrack(s){
   };
 }
 function ytMsg(html){ $("#ytlist").innerHTML = `<div class="empty">${html}</div>`; }
+
+/* --------------------------- listas sugeridas -----------------------------
+   Una lista no guarda canciones: guarda una búsqueda, así siempre trae lo que
+   hay ahora. Mismo catálogo y mismas búsquedas que en la app del teléfono.  */
+const MIX = {
+  edad(){ try{ return parseInt(localStorage.getItem("dmgpc_edad")||"0",10)||0; }catch(e){ return 0; } },
+  setEdad(n){ try{ localStorage.setItem("dmgpc_edad", String(n)); localStorage.setItem("dmgpc_edad_ok","1"); }catch(e){} },
+  preguntada(){ try{ return localStorage.getItem("dmgpc_edad_ok")==="1"; }catch(e){ return true; } },
+  marcar(){ try{ localStorage.setItem("dmgpc_edad_ok","1"); }catch(e){} },
+
+  paraTi(){
+    const now = new Date().getFullYear(), edad = MIX.edad(), out = [];
+    out.push({ n:"Lo nuevo", s:"Lo que suena este año", q:"éxitos "+now+" lo más nuevo", c:"#0A84FF" });
+    if(edad >= 13){
+      const nac = now - edad;
+      const teen = Math.max(1960, Math.min(now, nac + 16));
+      const deca = Math.max(1960, Math.min(Math.floor(now/10)*10, Math.floor((nac+15)/10)*10));
+      out.push({ n:"Tus años", s:"Lo que sonaba cuando tenías 16", q:"éxitos "+teen, c:"#BF5AF2" });
+      out.push({ n:"Tu década", s:"Lo mejor de los "+deca, q:"lo mejor de los "+deca+" grandes éxitos", c:"#FF9500" });
+      if(edad >= 30) out.push({ n:"De tu infancia", s:"La música de cuando eras niño",
+                                q:"éxitos "+Math.max(1960, nac+8), c:"#34C759" });
+    }
+    return out;
+  },
+  momentos: [
+    { n:"Deporte",   s:"Para entrenar con todo",  q:"música para entrenar gym motivación",            c:"#FF375F" },
+    { n:"Trabajo",   s:"Concentración, sin distraer", q:"música para concentrarse y trabajar instrumental", c:"#64D2FF" },
+    { n:"Descanso",  s:"Para bajar revoluciones", q:"música relajante para descansar y dormir",       c:"#5E5CE6" },
+    { n:"Gamer",     s:"Electrónica para jugar",  q:"música para jugar videojuegos electrónica",      c:"#30D158" },
+    { n:"Fiesta",    s:"Para prender la casa",    q:"mix fiesta éxitos para bailar",                  c:"#FF9F0A" },
+    { n:"Carretera", s:"Para el camino",          q:"música para viajar en carretera",                c:"#FFD60A" },
+    { n:"Romántica", s:"Para dos",                q:"baladas románticas en español",                  c:"#FF2D55" },
+    { n:"Estudio",   s:"Fondo para leer",         q:"lofi para estudiar concentración",               c:"#00C7BE" }
+  ],
+  generos: [
+    { n:"Clásicos del rock", s:"Los de toda la vida", q:"clásicos del rock grandes éxitos", c:"#FF375F" },
+    { n:"Rock en español",   s:"De este lado",        q:"rock en español clásicos",         c:"#FF9500" },
+    { n:"Pop",               s:"Lo que todos cantan", q:"pop éxitos",                       c:"#0A84FF" },
+    { n:"Techno",            s:"Pista y luces",       q:"techno set electrónica",           c:"#5E5CE6" },
+    { n:"Reggaetón",         s:"Perreo y calle",      q:"reggaetón éxitos",                 c:"#BF5AF2" },
+    { n:"Salsa",             s:"Clásica y brava",     q:"salsa clásica grandes éxitos",     c:"#34C759" },
+    { n:"Vallenato",         s:"Acordeón y verso",    q:"vallenato éxitos",                 c:"#FFD60A" },
+    { n:"Hip-hop",           s:"Rimas",               q:"hip hop en español",               c:"#64D2FF" },
+    { n:"Baladas",           s:"Para cantar con el alma", q:"baladas en español grandes éxitos", c:"#FF2D55" },
+    { n:"Electrónica",       s:"Para moverse",        q:"electrónica dance éxitos",         c:"#00C7BE" }
+  ]
+};
+
+/** Pinta las listas en la pestaña de YouTube Music. */
+function ytLists(){
+  const box = $("#ytlist");
+  box.textContent = "";
+  $("#ytcount").textContent = "";
+  const sec = (titulo, lista) => {
+    if(!lista.length) return;
+    const d = document.createElement("div");
+    d.className = "mixsec";
+    const h = document.createElement("h3"); h.textContent = titulo; d.appendChild(h);
+    const row = document.createElement("div"); row.className = "mixrow";
+    for(const m of lista){
+      const b = document.createElement("button");
+      b.className = "mixcard";
+      const i = document.createElement("i"); i.style.background = m.c; b.appendChild(i);
+      const n = document.createElement("b"); n.textContent = m.n; b.appendChild(n);
+      const s = document.createElement("span"); s.textContent = m.s; b.appendChild(s);
+      b.addEventListener("click", ()=>ytFind(m.q, m.n));
+      row.appendChild(b);
+    }
+    d.appendChild(row);
+    box.appendChild(d);
+  };
+  sec("Para ti", MIX.paraTi());
+  sec("Momentos", MIX.momentos);
+  sec("Géneros", MIX.generos);
+
+  const pie = document.createElement("p");
+  pie.className = "mixedad";
+  const edad = MIX.edad();
+  pie.textContent = edad > 0 ? "Tengo " + edad + " años · " : "";
+  const b = document.createElement("button");
+  b.textContent = edad > 0 ? "cambiar" : "Dime tu edad y te armo la música de tus años";
+  b.addEventListener("click", ()=>askAge());
+  pie.appendChild(b);
+  box.appendChild(pie);
+}
+
+/** Pregunta la edad. Se puede dejar sin responder. */
+function askAge(){
+  const m = $("#ageModal");
+  $("#ageIn").value = MIX.edad() > 0 ? String(MIX.edad()) : "";
+  m.classList.add("on");
+  setTimeout(()=>$("#ageIn").focus(), 60);
+}
+function closeAge(guardar){
+  const n = parseInt($("#ageIn").value, 10);
+  if(guardar && n > 0 && n < 111) MIX.setEdad(n); else MIX.marcar();
+  $("#ageModal").classList.remove("on");
+  if($("#ytlist").querySelector(".mixsec") || !$("#ytlist").children.length) ytLists();
+}
+$("#ageOk").addEventListener("click", ()=>closeAge(true));
+$("#ageNo").addEventListener("click", ()=>closeAge(false));
+$("#ageIn").addEventListener("keydown", e=>{ if(e.key==="Enter") closeAge(true); });
 function ytShow(r, vacio){
   if(!r || !r.ok){
     ytMsg(`<h2>YouTube Music no respondió</h2><p>${(r&&r.error)||"sin conexión"}.<br>
@@ -958,11 +1102,13 @@ function ytShow(r, vacio){
   box.appendChild(fr);
   $("#ytcount").textContent = `${S.ytList.length} resultados · doble clic para reproducir`;
 }
-async function ytFind(){
-  const q = $("#ytq").value.trim();
-  if(!q || !E) return;
-  ytMsg("<p>Buscando en YouTube Music…</p>");
-  ytShow(await E.ytSearch(q), "No encontré nada para «"+q+"»");
+async function ytFind(query, titulo){
+  if(!E) return;
+  const q = (typeof query === "string" ? query : $("#ytq").value || "").trim();
+  if(!q){ ytLists(); return; }                      // caja vacía: vuelven las listas
+  if(titulo) $("#ytq").value = titulo;
+  ytMsg("<p>Buscando " + (titulo ? "«"+titulo+"»" : "en YouTube Music") + "…</p>");
+  ytShow(await E.ytSearch(q), "No encontré nada para «" + (titulo || q) + "»");
 }
 async function ytExplore(){
   if(!E) return;
@@ -971,7 +1117,7 @@ async function ytExplore(){
 }
 if(E){
   document.body.classList.add("app");
-  $("#ytgo").addEventListener("click", ytFind);
+  $("#ytgo").addEventListener("click", ()=>ytFind());
   $("#ythome").addEventListener("click", ytExplore);
   $("#ytq").addEventListener("keydown", e=>{ if(e.key==="Enter") ytFind(); });
   $("#wmin").addEventListener("click", ()=>E.win("min"));
@@ -980,7 +1126,8 @@ if(E){
   document.querySelectorAll('a[href^="http"]').forEach(a=>a.addEventListener("click", ev=>{
     ev.preventDefault(); E.openExternal(a.href);
   }));
-  ytMsg("<p>Busca una canción, o pulsa <b>Explorar</b> para ver lo que suena ahora.</p>");
+  ytLists();
+  if(!MIX.preguntada()) setTimeout(askAge, 900);    // la primera vez, la edad
 }
 
 /* ---------------------------- la letra, sincronizada ----------------------
