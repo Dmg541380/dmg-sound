@@ -671,6 +671,18 @@ app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWind
 
 /* ----------------------------------- IPC ----------------------------------- */
 ipcMain.handle("port", () => port);
+/* Los ajustes van a un archivo propio: el servidor local abre un puerto
+   distinto en cada arranque y el almacen del navegador se guarda por origen,
+   asi que alli se perdia todo entre arranques. */
+const ajustesFile = () => path.join(app.getPath("userData"), "ajustes.json");
+ipcMain.handle("store-get", () => {
+  try { return JSON.parse(fs.readFileSync(ajustesFile(), "utf8")) || {}; }
+  catch (e) { return {}; }
+});
+ipcMain.handle("store-set", (e, data) => {
+  try { fs.writeFileSync(ajustesFile(), JSON.stringify(data || {}, null, 1)); return true; }
+  catch (err) { note("ajustes", err); return false; }
+});
 ipcMain.handle("yt-login", () => { ytLogin(); return true; });
 /** Las últimas líneas del registro, para poder verlas sin salir de la app. */
 ipcMain.handle("yt-log", () => {

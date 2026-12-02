@@ -11,8 +11,8 @@ android {
         applicationId 'com.dmg.sound'
         minSdk 24
         targetSdk 34
-        versionCode 78
-        versionName '9.10'
+        versionCode 79
+        versionName '9.11'
         multiDexEnabled true
     }
 

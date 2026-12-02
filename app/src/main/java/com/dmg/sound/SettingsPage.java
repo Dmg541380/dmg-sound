@@ -448,7 +448,7 @@ final class SettingsPage extends ScrollView {
         about.addView(donate, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 12, 0, 4));
 
-        TextView ver = Ui.text(host, "Versión 9.10", 12, Ui.MUTED, false);
+        TextView ver = Ui.text(host, "Versión 9.11", 12, Ui.MUTED, false);
         ver.setGravity(Gravity.CENTER);
         about.addView(ver, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 10));

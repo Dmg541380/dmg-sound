@@ -140,6 +140,7 @@ final class SearchPage extends LinearLayout {
     /** Pregunta la edad. Se puede dejar sin responder. */
     static void askAge(final MainActivity host, final Runnable after) {
         final Dialog[] box = new Dialog[1];
+        final boolean[] contestado = { false };
         LinearLayout col = new LinearLayout(host);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -170,15 +171,24 @@ final class SearchPage extends LinearLayout {
             int n = 0;
             try { n = Integer.parseInt(edad.getText().toString().trim()); } catch (Exception e) { n = 0; }
             if (n > 0) Mixes.setAge(host, n); else Mixes.markAsked(host);
+            contestado[0] = true;
             box[0].dismiss();
             if (after != null) after.run();
         }));
         col.addView(GlassDialog.item(host, "Prefiero no decirlo", Ui.MUTED, v -> {
             Mixes.markAsked(host);
+            contestado[0] = true;
             box[0].dismiss();
             if (after != null) after.run();
         }));
         box[0] = GlassDialog.show(host, col);
+        // aunque la cierre tocando fuera, no se vuelve a preguntar
+        box[0].setOnDismissListener(d -> {
+            if (!contestado[0]) {
+                Mixes.markAsked(host);
+                if (after != null) after.run();
+            }
+        });
     }
 
     private void search(String raw) {

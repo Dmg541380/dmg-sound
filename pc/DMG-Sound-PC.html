@@ -268,7 +268,7 @@
 
 <header>
   <canvas id="logo"></canvas>
-  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.2.3</span></div>
+  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.2.4</span></div>
   <div class="sp"></div>
   <div class="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -442,6 +442,27 @@
 const $ = s => document.querySelector(s);
 /** Puente de la app de escritorio (Electron). En el navegador vale null. */
 const E = window.dmg || null;
+
+/* ------------------------------ los ajustes -------------------------------
+   En la app van a un archivo propio: el servidor local abre un puerto
+   distinto en cada arranque y el navegador guarda sus datos por origen, con
+   el puerto dentro, así que allí se perdía todo entre arranques (la edad, el
+   volumen, el tema y la carpeta). En el navegador suelto sí se usa su almacén. */
+const Store = {
+  d: {},
+  async load(){
+    if(E && E.storeGet){
+      try{ Store.d = (await E.storeGet()) || {}; return; }catch(e){}
+    }
+    try{ Store.d = JSON.parse(localStorage.getItem("dmgpc_all") || "{}"); }catch(e){ Store.d = {}; }
+  },
+  get(k, def){ const v = Store.d[k]; return v === undefined ? def : v; },
+  set(k, v){ Store.d[k] = v; Store.guardar(); },
+  guardar(){
+    if(E && E.storeSet){ try{ E.storeSet(Store.d); return; }catch(e){} }
+    try{ localStorage.setItem("dmgpc_all", JSON.stringify(Store.d)); }catch(e){}
+  }
+};
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 const AUDIO_EXT = /\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|wma|aiff?|mp4)$/i;
 
@@ -754,7 +775,7 @@ async function pickFolder(){
   if(E){                                                   // app de escritorio
     const r = await E.pickFolder();
     if(!r) return;
-    try{ localStorage.setItem("dmgpc_dir", r.dir); }catch(e){}
+    Store.set("carpeta", r.dir);
     hint("Leyendo "+r.dir+"…");
     await addPaths(r.files);
     return;
@@ -789,7 +810,7 @@ async function saveDir(dir){
 async function restoreDir(){
   if(E){                                     // la app recuerda la ruta y la vuelve a leer
     let dir=null;
-    try{ dir = localStorage.getItem("dmgpc_dir"); }catch(e){}
+    dir = Store.get("carpeta", "");
     if(!dir) return;
     const r = await E.rescan(dir);
     if(r && r.files.length) addPaths(r.files);
@@ -1013,10 +1034,10 @@ function ytMsg(html){ $("#ytlist").innerHTML = `<div class="empty">${html}</div>
    Una lista no guarda canciones: guarda una búsqueda, así siempre trae lo que
    hay ahora. Mismo catálogo y mismas búsquedas que en la app del teléfono.  */
 const MIX = {
-  edad(){ try{ return parseInt(localStorage.getItem("dmgpc_edad")||"0",10)||0; }catch(e){ return 0; } },
-  setEdad(n){ try{ localStorage.setItem("dmgpc_edad", String(n)); localStorage.setItem("dmgpc_edad_ok","1"); }catch(e){} },
-  preguntada(){ try{ return localStorage.getItem("dmgpc_edad_ok")==="1"; }catch(e){ return true; } },
-  marcar(){ try{ localStorage.setItem("dmgpc_edad_ok","1"); }catch(e){} },
+  edad(){ return parseInt(Store.get("edad", 0), 10) || 0; },
+  setEdad(n){ Store.d.edad = n; Store.set("edadOk", true); },
+  preguntada(){ return !!Store.get("edadOk", false); },
+  marcar(){ Store.set("edadOk", true); },
 
   paraTi(){
     const now = new Date().getFullYear(), edad = MIX.edad(), out = [];
@@ -1190,8 +1211,6 @@ if(E){
   document.querySelectorAll('a[href^="http"]').forEach(a=>a.addEventListener("click", ev=>{
     ev.preventDefault(); E.openExternal(a.href);
   }));
-  ytLists();
-  if(!MIX.preguntada()) setTimeout(askAge, 900);    // la primera vez, la edad
 }
 
 /* ---------------------------- la letra, sincronizada ----------------------
@@ -1417,7 +1436,7 @@ document.querySelectorAll("#smode .chip").forEach(b=>b.addEventListener("click",
 /* -------------------------------- guardado -------------------------------- */
 function save(){
   try{
-    localStorage.setItem("dmgpc", JSON.stringify({
+    Store.set("ajustes", ({
       vol:S.vol, mode:S.mode, shuffle:S.shuffle, repeat:S.repeat,
       tmode:T.mode, picked:T.picked
     }));
@@ -1425,7 +1444,7 @@ function save(){
 }
 function restore(){
   try{
-    const d = JSON.parse(localStorage.getItem("dmgpc")||"{}");
+    const d = Store.get("ajustes", {}) || {};
     if(typeof d.vol==="number") S.vol = clamp(d.vol,0,1);
     if(typeof d.mode==="number") S.mode = clamp(d.mode|0,0,2);
     S.shuffle = !!d.shuffle; S.repeat = d.repeat|0;
@@ -1775,19 +1794,25 @@ addEventListener("drop", async e=>{
 });
 
 /* --------------------------------- arranque ------------------------------- */
-restore();
-dVol.value = Math.round(S.vol*100);
-setMode(S.mode);
-$("#shuf").classList.toggle("on", S.shuffle);
-$("#rep").classList.toggle("on", S.repeat>0);
-document.querySelectorAll("#tmode .chip").forEach(x=>x.classList.toggle("on", x.dataset.m===T.mode));
-applyTheme();
-showKMode(false);
-lyrMsg("<p>Pon una canción y aquí sale su letra.</p>");
-render();
-requestAnimationFrame(frame);
-restoreDir();
-addEventListener("resize", ()=>{});
+(async function arranque(){
+  await Store.load();                      // los ajustes, antes que nada
+  restore();
+  dVol.value = Math.round(S.vol*100);
+  setMode(S.mode);
+  $("#shuf").classList.toggle("on", S.shuffle);
+  $("#rep").classList.toggle("on", S.repeat>0);
+  document.querySelectorAll("#tmode .chip").forEach(x=>x.classList.toggle("on", x.dataset.m===T.mode));
+  applyTheme();
+  showKMode(false);
+  lyrMsg("<p>Pon una canción y aquí sale su letra.</p>");
+  render();
+  requestAnimationFrame(frame);
+  if(E){
+    ytLists();
+    if(!MIX.preguntada()) setTimeout(askAge, 900);   // la edad, una sola vez
+  }
+  restoreDir();
+})();
 </script>
 </body>
 </html>
