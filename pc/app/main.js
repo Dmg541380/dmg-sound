@@ -99,47 +99,14 @@ async function ytCookie() {
   } catch (e) { return ""; }
 }
 
-/* ---------------------------- la red de la app ----------------------------
-   Todo sale por la red de Chromium, no por el cliente de Node: mismo proxy
-   del sistema, mismos certificados y las mismas cookies que la ventana de
-   inicio de sesión. Si el navegador entra a YouTube, la app también.      */
-async function appFetch(input, init) {
-  let url, opts;
-  const plano = h => {
-    if (!h) return undefined;
-    if (typeof h.forEach === "function" && typeof h.get === "function") {
-      const o = {}; h.forEach((v, k) => { o[k] = v; }); return o;
-    }
-    return h;
-  };
-  if (input && typeof input === "object" && typeof input.url === "string" && !init) {
-    const r = input;                                   // viene como Request
-    const metodo = (r.method || "GET").toUpperCase();
-    let body;
-    if (metodo !== "GET" && metodo !== "HEAD") {
-      try { body = Buffer.from(await r.arrayBuffer()); } catch (e) {}
-    }
-    url = r.url;
-    opts = { method: metodo, headers: plano(r.headers), body };
-  } else {
-    url = typeof input === "string" ? input : String((input && input.url) || input);
-    opts = Object.assign({}, init);
-    opts.headers = plano(opts.headers);
-    if (opts.body && typeof opts.body === "object" && !Buffer.isBuffer(opts.body)
-        && !(opts.body instanceof Uint8Array) && typeof opts.body !== "string") {
-      try { opts.body = Buffer.from(opts.body); } catch (e) {}
-    }
-  }
-  opts.session = eSession.fromPartition(YT_PART);
-  opts.useSessionCookies = true;
-  return net.fetch(url, opts);
-}
-/** El motivo de verdad: "fetch failed" a secas no dice nada. */
-function porque(e) {
-  const c = e && e.cause;
-  const extra = c ? (c.code || c.errno || c.message || String(c)) : "";
-  return String((e && e.message) || e) + (extra ? " (" + extra + ")" : "");
-}
+/* La red de la app vive en net.js: todo pasa por Chromium. */
+const dmgNet = require("./net.js");
+const porque = dmgNet.porque;
+let _appFetch = null;
+const appFetch = (input, init) => {
+  if (!_appFetch) _appFetch = dmgNet.crear(YT_PART);
+  return _appFetch(input, init);
+};
 
 let loginWin = null, loginAsked = false;
 function ytLogin() {

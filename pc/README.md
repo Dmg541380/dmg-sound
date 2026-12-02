@@ -3,7 +3,7 @@
 La versión de escritorio de DMG Sound. Viene de dos formas:
 
 - **App de Windows** (`pc/app`): ventana propia, icono en el menú Inicio y **YouTube Music** dentro.
-  Se instala con `DMG-Sound-PC-1.2.2-instalador.exe`.
+  Se instala con `DMG-Sound-PC-1.2.3-instalador.exe`.
 - **Un solo archivo HTML** (`DMG-Sound-PC.html`): se abre en Chrome sin instalar nada, con la música
   del equipo. Es la misma interfaz, sin YouTube Music.
 
@@ -13,7 +13,7 @@ La versión de escritorio de DMG Sound. Viene de dos formas:
 
 ## Instalar en Windows
 
-1. Ejecuta `DMG-Sound-PC-1.2.2-instalador.exe`.
+1. Ejecuta `DMG-Sound-PC-1.2.3-instalador.exe`.
 2. Windows mostrará el aviso de «editor desconocido» (el instalador no está firmado: firmar cuesta
    dinero y hay que hacerlo con un certificado a tu nombre). Pulsa **Más información › Ejecutar de
    todas formas**.
