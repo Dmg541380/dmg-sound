@@ -14,7 +14,7 @@ SetCompressorDictSize 64
 !include "FileFunc.nsh"
 
 !define APP      "DMG Sound"
-!define VERSION  "1.2.4"
+!define VERSION  "1.2.5"
 !define PUBLISHER "Diego Garcia"
 !define EXE      "DMG Sound.exe"
 !define KEY      "Software\Microsoft\Windows\CurrentVersion\Uninstall\DMGSoundPC"
@@ -28,7 +28,7 @@ ShowInstDetails show
 ShowUninstDetails show
 BrandingText "${APP} ${VERSION} - ${PUBLISHER}"
 
-VIProductVersion "1.2.4.0"
+VIProductVersion "1.2.5.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "Instalador de ${APP}"
 VIAddVersionKey "FileVersion" "${VERSION}"
