@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, session: eSession } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, net, session: eSession } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const fsp = fs.promises;
@@ -65,16 +65,18 @@ async function yt() {
         innertube = await Innertube.create(Object.assign({
           cache: new UniversalCache(false),
           generate_session_locally: false,
-          retrieve_player: true
+          retrieve_player: true,
+          fetch: appFetch
         }, cookie ? { cookie } : {}));
         ytLog(cookie ? "con cuenta de YouTube iniciada" : "sin cuenta de YouTube");
         ytLog("sesión real OK, visitor=" + String(innertube.session.context.client.visitorData || "").slice(0, 12));
       } catch (e) {
-        ytLog("sesión real falló (" + (e && e.message) + "), uso la local");
+        ytLog("sesión real falló (" + porque(e) + "), uso la local");
         innertube = await Innertube.create({
           cache: new UniversalCache(false),
           generate_session_locally: true,
-          retrieve_player: true
+          retrieve_player: true,
+          fetch: appFetch
         });
       }
       return innertube;
@@ -96,6 +98,49 @@ async function ytCookie() {
     return list.map(c => c.name + "=" + c.value).join("; ");
   } catch (e) { return ""; }
 }
+
+/* ---------------------------- la red de la app ----------------------------
+   Todo sale por la red de Chromium, no por el cliente de Node: mismo proxy
+   del sistema, mismos certificados y las mismas cookies que la ventana de
+   inicio de sesión. Si el navegador entra a YouTube, la app también.      */
+async function appFetch(input, init) {
+  let url, opts;
+  const plano = h => {
+    if (!h) return undefined;
+    if (typeof h.forEach === "function" && typeof h.get === "function") {
+      const o = {}; h.forEach((v, k) => { o[k] = v; }); return o;
+    }
+    return h;
+  };
+  if (input && typeof input === "object" && typeof input.url === "string" && !init) {
+    const r = input;                                   // viene como Request
+    const metodo = (r.method || "GET").toUpperCase();
+    let body;
+    if (metodo !== "GET" && metodo !== "HEAD") {
+      try { body = Buffer.from(await r.arrayBuffer()); } catch (e) {}
+    }
+    url = r.url;
+    opts = { method: metodo, headers: plano(r.headers), body };
+  } else {
+    url = typeof input === "string" ? input : String((input && input.url) || input);
+    opts = Object.assign({}, init);
+    opts.headers = plano(opts.headers);
+    if (opts.body && typeof opts.body === "object" && !Buffer.isBuffer(opts.body)
+        && !(opts.body instanceof Uint8Array) && typeof opts.body !== "string") {
+      try { opts.body = Buffer.from(opts.body); } catch (e) {}
+    }
+  }
+  opts.session = eSession.fromPartition(YT_PART);
+  opts.useSessionCookies = true;
+  return net.fetch(url, opts);
+}
+/** El motivo de verdad: "fetch failed" a secas no dice nada. */
+function porque(e) {
+  const c = e && e.cause;
+  const extra = c ? (c.code || c.errno || c.message || String(c)) : "";
+  return String((e && e.message) || e) + (extra ? " (" + extra + ")" : "");
+}
+
 let loginWin = null, loginAsked = false;
 function ytLogin() {
   if (loginWin) { loginWin.focus(); return; }
@@ -382,7 +427,7 @@ async function sendYt(req, res, id) {
 
   /** Baja el audio con las cabeceras del cliente que dio la URL. */
   async function tryOne(c) {
-    const r = await fetch(c.url, { headers: Object.assign({ range }, HEADERS[c.client] || {}) });
+    const r = await appFetch(c.url, { headers: Object.assign({ range }, HEADERS[c.client] || {}) });
     if (!r.ok && r.status !== 206) { fails.push(c.client + " → HTTP " + r.status); return false; }
     const h = { "content-type": c.mime, "accept-ranges": "bytes" };
     for (const k of ["content-length", "content-range"]) {
@@ -425,7 +470,7 @@ async function sendYt(req, res, id) {
 /** Carátulas de YouTube: se reenvían para que el lienzo pueda leer sus colores. */
 async function sendArt(req, res, url) {
   try {
-    const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
+    const r = await appFetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
     res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "image/jpeg" });
     if (r.body) pipeSafe(r.body, res); else res.end();
   } catch (e) { res.writeHead(502); res.end(); }
@@ -450,7 +495,7 @@ async function ensureModel(onProgress) {
   downloading = (async () => {
     const dest = modelPath(), part = dest + ".part";
     try {
-      const r = await fetch(MODEL_URL, { headers: { "user-agent": "DMGSoundPC/1.1" } });
+      const r = await appFetch(MODEL_URL, { headers: { "user-agent": "DMGSoundPC/1.1" } });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const total = Number(r.headers.get("content-length")) || MODEL_BYTES;
       const out = fs.createWriteStream(part);
@@ -493,12 +538,12 @@ async function lyricsFor(q) {
     let url = base + "get?track_name=" + enc(q.title || "") + "&artist_name=" + enc(q.artist || "");
     if (q.album) url += "&album_name=" + enc(q.album);
     if (dur > 0) url += "&duration=" + dur;
-    let r = await fetch(url, { headers: ua });
+    let r = await appFetch(url, { headers: ua });
     if (r.ok) {
       const hit = pick(await r.json());
       if (hit) return { ok: true, ...hit };
     }
-    r = await fetch(base + "search?q=" + enc(((q.title || "") + " " + (q.artist || "")).trim()), { headers: ua });
+    r = await appFetch(base + "search?q=" + enc(((q.title || "") + " " + (q.artist || "")).trim()), { headers: ua });
     if (!r.ok) return { ok: false, error: "HTTP " + r.status };
     const list = await r.json();
     if (!Array.isArray(list) || !list.length) return { ok: false, error: "sin resultados" };
@@ -660,6 +705,16 @@ app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWind
 /* ----------------------------------- IPC ----------------------------------- */
 ipcMain.handle("port", () => port);
 ipcMain.handle("yt-login", () => { ytLogin(); return true; });
+/** Las últimas líneas del registro, para poder verlas sin salir de la app. */
+ipcMain.handle("yt-log", () => {
+  try {
+    const f = path.join(path.dirname(process.execPath), "dmg-yt.log");
+    const txt = fs.readFileSync(f, "utf8").trim().split("\n");
+    return { ok: true, file: f, lines: txt.slice(-120).join("\n") };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+});
 ipcMain.handle("pick-folder", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Elige la carpeta con tu música" });
   if (r.canceled || !r.filePaths.length) return null;
@@ -675,15 +730,15 @@ ipcMain.handle("rescan", async (e, dir) => {
 });
 ipcMain.handle("yt-search", async (e, q) => {
   try { return { ok: true, items: await ytSearch(q) }; }
-  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+  catch (err) { ytLog("búsqueda falló: " + porque(err)); return { ok: false, error: porque(err) }; }
 });
 ipcMain.handle("yt-home", async () => {
   try { return { ok: true, items: await ytHome() }; }
-  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+  catch (err) { ytLog("búsqueda falló: " + porque(err)); return { ok: false, error: porque(err) }; }
 });
 ipcMain.handle("yt-related", async (e, id) => {
   try { return { ok: true, items: await ytRelated(id) }; }
-  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+  catch (err) { ytLog("búsqueda falló: " + porque(err)); return { ok: false, error: porque(err) }; }
 });
 ipcMain.handle("yt-last-error", () => lastYtError);
 ipcMain.handle("model-ready", () => modelReady());

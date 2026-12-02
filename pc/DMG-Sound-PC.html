@@ -226,6 +226,17 @@
     border:0;outline:0;border-radius:16px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--edge2);
   }
   .modal .row{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:20px;flex-wrap:wrap}
+  .modal .box.wide{width:760px;max-width:92vw;text-align:left}
+  .modal pre{
+    max-height:52vh;overflow:auto;margin:0;padding:14px;border-radius:14px;
+    font:12px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--muted);
+    white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.34);box-shadow:inset 0 0 0 1px var(--edge2);
+  }
+  .errbox{display:grid;place-items:center;height:100%;text-align:center;gap:14px;padding:0 20px 40px}
+  .errbox h2{margin:0;font-weight:300;font-size:22px}
+  .errbox .why{color:var(--muted);font-size:13px;max-width:560px;line-height:1.6}
+  .errbox .why b{color:#fff;font-weight:500}
+  .errbox .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
   /* ------------------------------ letra y karaoke ------------------------ */
   .kbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 6px 14px}
@@ -257,7 +268,7 @@
 
 <header>
   <canvas id="logo"></canvas>
-  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.2.0</span></div>
+  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.2.2</span></div>
   <div class="sp"></div>
   <div class="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -400,6 +411,18 @@
     <div class="row">
       <button class="btn" id="ageOk">Listo</button>
       <button class="chip" id="ageNo">Prefiero no decirlo</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="logModal">
+  <div class="box wide">
+    <h2>Registro de YouTube Music</h2>
+    <p id="logPath">Lo último que anotó la app al hablar con YouTube.</p>
+    <pre id="logText"></pre>
+    <div class="row">
+      <button class="btn" id="logCopy">Copiar</button>
+      <button class="chip" id="logClose">Cerrar</button>
     </div>
   </div>
 </div>
@@ -1088,12 +1111,7 @@ $("#ageOk").addEventListener("click", ()=>closeAge(true));
 $("#ageNo").addEventListener("click", ()=>closeAge(false));
 $("#ageIn").addEventListener("keydown", e=>{ if(e.key==="Enter") closeAge(true); });
 function ytShow(r, vacio){
-  if(!r || !r.ok){
-    ytMsg(`<h2>YouTube Music no respondió</h2><p>${(r&&r.error)||"sin conexión"}.<br>
-      Revisa tu internet y vuelve a intentar.</p>`);
-    $("#ytcount").textContent = "";
-    return;
-  }
+  if(!r || !r.ok){ ytError((r && r.error) || "sin conexión"); return; }
   S.ytList = r.items.map(ytTrack);
   if(!S.ytList.length){ ytMsg(`<p>${vacio}</p>`); $("#ytcount").textContent=""; return; }
   const box = $("#ytlist"); box.textContent="";
@@ -1102,10 +1120,56 @@ function ytShow(r, vacio){
   box.appendChild(fr);
   $("#ytcount").textContent = `${S.ytList.length} resultados · doble clic para reproducir`;
 }
+/** Panel de error con lo que respondió YouTube y qué se puede hacer. */
+function ytError(detalle){
+  const box = $("#ytlist");
+  box.textContent = "";
+  $("#ytcount").textContent = "";
+  const d = document.createElement("div"); d.className = "errbox";
+  const h = document.createElement("h2"); h.textContent = "YouTube Music no respondió"; d.appendChild(h);
+
+  const why = document.createElement("p"); why.className = "why";
+  const b = document.createElement("b"); b.textContent = detalle; why.appendChild(b);
+  const extra = document.createElement("span");
+  extra.textContent = /403|401|sign in|login|sesión|consent|bot/i.test(detalle)
+    ? " — YouTube está pidiendo una cuenta. Inicia sesión y vuelve a intentarlo."
+    : " — revisa tu conexión y vuelve a intentarlo. Si insiste, mira el registro.";
+  why.appendChild(extra);
+  d.appendChild(why);
+
+  const row = document.createElement("div"); row.className = "row";
+  const boton = (txt, clase, fn) => {
+    const x = document.createElement("button"); x.className = clase; x.textContent = txt;
+    x.addEventListener("click", fn); row.appendChild(x); return x;
+  };
+  boton("Reintentar", "btn", ()=>ytFind(ytLast.q, ytLast.t));
+  boton("Iniciar sesión en YouTube", "chip", ()=>{ E.ytLogin(); hint("Inicia sesión en la ventana que se abrió y vuelve a buscar"); });
+  boton("Ver registro", "chip", showLog);
+  d.appendChild(row);
+  box.appendChild(d);
+}
+
+/** Muestra el registro que escribe la app al hablar con YouTube. */
+async function showLog(){
+  if(!E) return;
+  const r = await E.ytLog();
+  $("#logText").textContent = r.ok ? (r.lines || "(vacío)") : "No pude leer el registro: " + r.error;
+  $("#logPath").textContent = r.ok ? r.file : "Lo último que anotó la app al hablar con YouTube.";
+  $("#logModal").classList.add("on");
+}
+if(E){
+  $("#logClose").addEventListener("click", ()=>$("#logModal").classList.remove("on"));
+  $("#logCopy").addEventListener("click", ()=>{
+    navigator.clipboard.writeText($("#logText").textContent||"").then(()=>hint("Registro copiado"), ()=>{});
+  });
+}
+
+let ytLast = { q:null, t:null };
 async function ytFind(query, titulo){
   if(!E) return;
   const q = (typeof query === "string" ? query : $("#ytq").value || "").trim();
   if(!q){ ytLists(); return; }                      // caja vacía: vuelven las listas
+  ytLast = { q, t: titulo || null };
   if(titulo) $("#ytq").value = titulo;
   ytMsg("<p>Buscando " + (titulo ? "«"+titulo+"»" : "en YouTube Music") + "…</p>");
   ytShow(await E.ytSearch(q), "No encontré nada para «" + (titulo || q) + "»");

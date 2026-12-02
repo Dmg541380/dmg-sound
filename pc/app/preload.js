@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld("dmg", {
   ytHome: () => ipcRenderer.invoke("yt-home"),
   ytRelated: id => ipcRenderer.invoke("yt-related", id),
   ytLastError: () => ipcRenderer.invoke("yt-last-error"),
+  ytLogin: () => ipcRenderer.invoke("yt-login"),
+  ytLog: () => ipcRenderer.invoke("yt-log"),
   modelReady: () => ipcRenderer.invoke("model-ready"),
   modelEnsure: () => ipcRenderer.invoke("model-ensure"),
   onModelProgress: cb => ipcRenderer.on("model-progress", (e, f) => cb(f)),
