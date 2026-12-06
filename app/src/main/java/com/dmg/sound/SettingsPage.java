@@ -293,6 +293,53 @@ final class SettingsPage extends ScrollView {
         skinScroll.addView(skinRow);
         fl.addView(skinScroll, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 6));
+        // ---- Aspecto del reproductor
+        LinearLayout ap = card();
+        ap.addView(Ui.text(host, "Aspecto del reproductor", 18, Ui.WHITE, true));
+        ap.addView(Ui.text(host, "Cinco formas de ver la canción que suena. Todas llevan dentro el "
+                + "ecualizador de DMG y se tiñen con los colores de arriba", 12, Ui.MUTED, false));
+        android.widget.HorizontalScrollView apScroll = new android.widget.HorizontalScrollView(host);
+        apScroll.setHorizontalScrollBarEnabled(false);
+        final LinearLayout apRow = new LinearLayout(host);
+        apRow.setOrientation(LinearLayout.HORIZONTAL);
+        final int[] apSel = { ArtSkin.current(host) };
+        for (int i = 0; i < ArtSkin.NAMES.length; i++) {
+            final int idx = i;
+            LinearLayout tile = new LinearLayout(host);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(10), Ui.dp(8));
+            TextView cara = Ui.text(host, ArtSkin.GLYPHS[i], 26, Ui.WHITE, false);
+            cara.setGravity(Gravity.CENTER);
+            cara.setBackground(Ui.glass(14, Ui.fill(), Ui.stroke()));
+            tile.addView(cara, new LinearLayout.LayoutParams(Ui.dp(84), Ui.dp(54)));
+            TextView nm = Ui.text(host, ArtSkin.NAMES[i], 12, Ui.WHITE, false);
+            nm.setGravity(Gravity.CENTER);
+            tile.addView(nm, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 4, 0, 0));
+            TextView nt = Ui.text(host, ArtSkin.NOTES[i], 10, Ui.MUTED, false);
+            nt.setGravity(Gravity.CENTER);
+            nt.setMaxWidth(Ui.dp(100));
+            tile.addView(nt);
+            tile.setOnClickListener(v -> {
+                ArtSkin.select(host, idx);
+                apSel[0] = idx;
+                for (int k = 0; k < apRow.getChildCount(); k++) {
+                    apRow.getChildAt(k).setBackground(k == idx
+                            ? new GlowDrawable(Ui.dp(14), Ui.dp(4), true, Theme.accent()) : null);
+                }
+            });
+            tile.setBackground(i == apSel[0]
+                    ? new GlowDrawable(Ui.dp(14), Ui.dp(4), true, Theme.accent()) : null);
+            apRow.addView(tile, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 8, 0));
+        }
+        apScroll.addView(apRow);
+        ap.addView(apScroll, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 6));
+        root.addView(ap, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
+
         root.addView(fl, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
 
@@ -448,7 +495,7 @@ final class SettingsPage extends ScrollView {
         about.addView(donate, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 12, 0, 4));
 
-        TextView ver = Ui.text(host, "Versión 9.11", 12, Ui.MUTED, false);
+        TextView ver = Ui.text(host, "Versión 9.12", 12, Ui.MUTED, false);
         ver.setGravity(Gravity.CENTER);
         about.addView(ver, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 10));

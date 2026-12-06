@@ -32,6 +32,8 @@ final class NowPlayingPage extends LinearLayout {
     private final FrameLayout stage;
     private final LinearLayout panel;
     private final CoverFlowView art;
+    private final SkinArt skinArt;
+    private int artSkinApplied = -1;
     private final KaraokeView lyricsView;
     private final TextView voiceChip;
     private final TextView guideChip;
@@ -93,6 +95,17 @@ final class NowPlayingPage extends LinearLayout {
             }
         });
         stage.addView(art, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // los demás aspectos (disco, vinilo, cinta, mínimo) los dibuja esta vista
+        skinArt = new SkinArt(host);
+        skinArt.setVisibility(GONE);
+        skinArt.setOnTap(() -> {
+            Player pl = host.client == null ? null : host.client.player();
+            if (pl == null) return;
+            if (pl.isPlaying()) pl.pause(); else pl.play();
+        });
+        stage.addView(skinArt, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         lyricsView = new KaraokeView(host);
@@ -297,7 +310,7 @@ final class NowPlayingPage extends LinearLayout {
         });
 
         // la línea de tiempo es el anillo con la bolita de luz alrededor de la carátula (CoverFlowView)
-        art.setSeekListener(new RulerSeek.Listener() {
+        RulerSeek.Listener scrub = new RulerSeek.Listener() {
             @Override
             public void onScrubStart() {
                 userSeeking = true;
@@ -314,7 +327,9 @@ final class NowPlayingPage extends LinearLayout {
             public void onScrubCancel() {
                 userSeeking = false;
             }
-        });
+        };
+        art.setSeekListener(scrub);
+        skinArt.setSeekListener(scrub);
 
         // Fila de herramientas: iconos sueltos, activos en blanco con un puntito
         LinearLayout tools = new LinearLayout(host);
@@ -418,7 +433,7 @@ final class NowPlayingPage extends LinearLayout {
         karaoke = on;
         mic.setColor(on ? Ui.WHITE : Ui.MUTED);
         mic.setGlow(on);
-        art.setVisibility(on ? GONE : VISIBLE);
+        showArt(!on);
         lyricsView.setVisibility(on ? VISIBLE : GONE);
         voiceRow.setVisibility(on ? VISIBLE : GONE);
         tuneRow.setVisibility(on ? VISIBLE : GONE);
@@ -628,6 +643,8 @@ final class NowPlayingPage extends LinearLayout {
             loadLyrics(false);
         }
         art.sync(p);
+        skinArt.setPlayer(p);
+        if (artSkinApplied != ArtSkin.version) applyArtSkin();
         if (download.track() == null || !download.track().id.equals(current.id)) {
             download.setTrack(current);
         }
@@ -648,6 +665,20 @@ final class NowPlayingPage extends LinearLayout {
         repeat.setGlow(rm != Player.REPEAT_MODE_OFF);
 
         updateProgress(p);
+    }
+
+    /** Enseña la carátula con el aspecto elegido (o la esconde en karaoke). */
+    private void showArt(boolean visible) {
+        boolean vidrio = ArtSkin.current(host) == ArtSkin.VIDRIO;
+        art.setVisibility(visible && vidrio ? VISIBLE : GONE);
+        skinArt.setVisibility(visible && !vidrio ? VISIBLE : GONE);
+    }
+
+    /** Cambia entre el carrusel de vidrio y los demás aspectos. */
+    private void applyArtSkin() {
+        artSkinApplied = ArtSkin.version;
+        skinArt.setSkin(ArtSkin.current(host));
+        showArt(!karaoke);
     }
 
     /** Aplica la skin del reproductor: fondo, panel, botón de reproducir y acentos. */
