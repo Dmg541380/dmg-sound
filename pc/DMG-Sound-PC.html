@@ -175,7 +175,7 @@
   .tb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .tb.sm svg{width:17px;height:17px}
   .tb.on{color:var(--accent)}
-  #beam{width:86px;height:86px;cursor:pointer;flex:none;margin:0 -6px}
+  #beam{width:116px;height:116px;cursor:pointer;flex:none;margin:0 -10px}
   .dials{display:flex;gap:10px;padding:6px 0}
   .dials canvas{width:116px;height:116px;cursor:pointer}
   /* solo en la app de escritorio */
@@ -258,14 +258,20 @@
   .kprog.on{display:block}
   .kprog i{display:block;height:100%;width:0;border-radius:3px;background:var(--accent);box-shadow:0 0 12px var(--accent);transition:width .3s}
   #kmsg{color:var(--muted);font-size:12.5px}
-  .lyr{max-width:720px;margin:0 auto;padding:6vh 10px 46vh;text-align:center}
+  .lyr{max-width:860px;margin:0 auto;padding:2vh 10px 40vh;text-align:center}
   .lyr p{
-    margin:0 0 16px;font-size:21px;font-weight:300;line-height:1.35;color:rgba(255,255,255,.3);
+    margin:0 0 20px;font-size:23px;font-weight:300;line-height:1.4;color:rgba(255,255,255,.3);
     cursor:pointer;transition:color .25s,font-size .25s,text-shadow .25s
   }
   .lyr p:hover{color:rgba(255,255,255,.6)}
-  .lyr p.on{color:#fff;font-size:25px;text-shadow:0 0 26px var(--accent)}
-  .lyr.plain p{cursor:default;font-size:17px;color:rgba(255,255,255,.72);margin-bottom:8px}
+  .lyr p.on{color:#fff;font-size:29px;text-shadow:0 0 26px var(--accent)}
+  .lyr.plain p{cursor:default;font-size:18px;color:rgba(255,255,255,.72);margin-bottom:10px}
+  /* En la letra manda el texto: se quita el título (ya está en la pestaña),
+     se aprieta la barra de karaoke y el pie se encoge un poco. */
+  #pane-lyr .head{display:none}
+  #pane-lyr .kbar{padding:0 6px 6px;gap:10px}
+  #pane-lyr .scroll{padding:0 6px 0}
+  /* el pie no se toca: encogerlo recortaba las etiquetas de los mandos */
   .hint{position:fixed;left:50%;bottom:calc(var(--footer) + 18px);transform:translateX(-50%);
     padding:9px 16px;border-radius:14px;font-size:12.5px;background:rgba(16,16,18,.94);
     box-shadow:inset 0 0 0 1px var(--edge2),0 10px 30px -10px #000;opacity:0;transition:opacity .25s;pointer-events:none;z-index:40}
@@ -282,7 +288,7 @@
 
 <header>
   <canvas id="logo"></canvas>
-  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.4.0</span></div>
+  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.4.1</span></div>
   <div class="sp"></div>
   <div class="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -1992,14 +1998,14 @@ function barraTiempo(g, x, y, ancho){
 
 /** Los botones de siempre, en fila. */
 function transporte(g, cx, y, tam){
-  const sep = tam*2.1;
+  const sep = tam*2.45;
   const sec = "rgba(255,255,255,.62)";
   icono(g, "shuffle", cx-sep*2, y, tam*0.5, S.shuffle ? accent() : sec);
   zonaCirc("shuffle", cx-sep*2, y, tam*0.8);
   icono(g, "prev", cx-sep, y, tam*0.58, "#fff");
   zonaCirc("prev", cx-sep, y, tam*0.8);
 
-  const r = tam*1.05;
+  const r = tam*1.35;                      // botón de reproducir grande
   const halo = g.createRadialGradient(cx, y, r*0.6, cx, y, r*1.8);
   halo.addColorStop(0, rgba(accent(), 0)); halo.addColorStop(.5, rgba(accent(), .16+.35*S.energy));
   halo.addColorStop(1, rgba(accent(), 0));
@@ -2012,7 +2018,7 @@ function transporte(g, cx, y, tam){
   cg.addColorStop(1, "rgba(255,255,255,0)");
   g.strokeStyle = cg; g.lineWidth = 2.4 + 1.6*S.energy;
   g.beginPath(); g.arc(cx, y, r+1.6, 0, 7); g.stroke();
-  icono(g, el.paused ? "play" : "pause", cx, y, tam*0.42, "#0A0A0B");
+  icono(g, el.paused ? "play" : "pause", cx, y, tam*0.54, "#0A0A0B");
   zonaCirc("play", cx, y, r*1.2);
 
   icono(g, "next", cx+sep, y, tam*0.58, "#fff");

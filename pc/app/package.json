@@ -1,7 +1,7 @@
 {
   "name": "dmg-sound-pc",
   "productName": "DMG Sound",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Reproductor de musica DMG Sound para PC",
   "author": "Diego Garcia <dmg541380@users.noreply.github.com>",
   "license": "MIT",
@@ -12,7 +12,7 @@
     "dist": "npm run web && npm run bundle && npm run ort && npm run pack && npm run icon && npm run check && npm run nsis",
     "pack": "electron-builder --win --x64 --dir",
     "icon": "node tools/set-icon.js",
-    "nsis": "makensis -V2 -DSRC=$PWD/../dist/win-unpacked -DOUTFILE=$PWD/../dist/DMG-Sound-PC-1.4.0-instalador.exe tools/installer.nsi",
+    "nsis": "makensis -V2 -DSRC=$PWD/../dist/win-unpacked -DOUTFILE=$PWD/../dist/DMG-Sound-PC-1.4.1-instalador.exe tools/installer.nsi",
     "bundle": "esbuild tools/yt-entry.mjs --bundle --platform=node --target=node20 --format=cjs --external:electron --legal-comments=none --outfile=vendor/youtubei.cjs && esbuild tools/po-entry.mjs --bundle --platform=browser --target=chrome120 --format=iife --minify --legal-comments=none --outfile=vendor/bgpo.js",
     "ort": "mkdir -p renderer/ort && cp node_modules/onnxruntime-web/dist/ort.wasm.min.js node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm renderer/ort/",
     "check": "node tools/check-pack.js"
