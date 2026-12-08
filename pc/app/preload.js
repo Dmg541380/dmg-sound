@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("dmg", {
   ytSearch: q => ipcRenderer.invoke("yt-search", q),
   ytHome: () => ipcRenderer.invoke("yt-home"),
   ytRelated: id => ipcRenderer.invoke("yt-related", id),
+  ytPlaylist: q => ipcRenderer.invoke("yt-playlist", q),
   ytLastError: () => ipcRenderer.invoke("yt-last-error"),
   storeGet: () => ipcRenderer.invoke("store-get"),
   storeSet: d => ipcRenderer.invoke("store-set", d),

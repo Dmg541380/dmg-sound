@@ -1,6 +1,8 @@
 package com.dmg.sound;
 
 import org.schabi.newpipe.extractor.Image;
+import org.schabi.newpipe.extractor.ListExtractor;
+import org.schabi.newpipe.extractor.Page;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.StreamingService;
@@ -23,6 +25,9 @@ final class YtMusic {
 
     static final String WATCH_URL = "https://music.youtube.com/watch?v=";
 
+    /** Tope de canciones por búsqueda: cinco páginas largas. */
+    private static final int MAX_BUSQUEDA = 100;
+
     private static final Pattern VIDEO_ID = Pattern.compile("[?&]v=([A-Za-z0-9_-]{11})");
     private static final Pattern GOOGLE_THUMB = Pattern.compile("=w\\d+-h\\d+");
 
@@ -39,16 +44,41 @@ final class YtMusic {
         SearchInfo info = SearchInfo.getInfo(yt, handler);
 
         List<Track> out = new ArrayList<>();
-        for (InfoItem item : info.getRelatedItems()) {
+        reunir(info.getRelatedItems(), out);
+
+        // Pide más páginas: la primera trae unas veinte y el usuario quiere lista larga.
+        Page sig = info.getNextPage();
+        int vueltas = 0;
+        while (sig != null && out.size() < MAX_BUSQUEDA && vueltas++ < 4) {
+            try {
+                ListExtractor.InfoItemsPage<InfoItem> pag = SearchInfo.getMoreItems(yt, handler, sig);
+                reunir(pag.getItems(), out);
+                sig = pag.getNextPage();
+            } catch (Exception e) {
+                break;                      // si una página falla, se queda con lo que ya trajo
+            }
+        }
+        return out;
+    }
+
+    /** Pasa los resultados de NewPipe a nuestras pistas, sin repetir. */
+    private static void reunir(List<InfoItem> items, List<Track> out) {
+        if (items == null) return;
+        for (InfoItem item : items) {
+            if (out.size() >= MAX_BUSQUEDA) return;
             if (!(item instanceof StreamInfoItem)) continue;
             StreamInfoItem s = (StreamInfoItem) item;
             Matcher m = VIDEO_ID.matcher(s.getUrl());
             if (!m.find()) continue;
             String id = m.group(1);
+            boolean repe = false;
+            for (Track t : out) {
+                if (t.id.equals("yt:" + id)) { repe = true; break; }
+            }
+            if (repe) continue;
             out.add(new Track("yt:" + id, s.getName(), s.getUploaderName(),
                     bestThumbnail(s.getThumbnails()), WATCH_URL + id, Math.max(0, s.getDuration())));
         }
-        return out;
     }
 
     /** Devuelve la URL directa del mejor audio (prefiere AAC/M4A). Bloquea. */

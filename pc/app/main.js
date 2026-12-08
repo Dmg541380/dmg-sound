@@ -225,9 +225,9 @@ function song(item) {
     pic: thumbOf(item)
   };
 }
-function harvest(node, out, seen) {
-  if (!node || typeof node !== "object" || out.length > 60) return;
-  if (Array.isArray(node)) { for (const n of node) harvest(n, out, seen); return; }
+function harvest(node, out, seen, max) {
+  if (!node || typeof node !== "object" || out.length >= (max || 60)) return;
+  if (Array.isArray(node)) { for (const n of node) harvest(n, out, seen, max); return; }
   const type = node.type || "";
   if ((type === "MusicResponsiveListItem" || type === "MusicTwoRowItem") && (node.id || node.video_id)) {
     const s = song(node);
@@ -235,31 +235,86 @@ function harvest(node, out, seen) {
     return;
   }
   for (const k of ["contents", "items", "sections", "results", "header", "shelves"]) {
-    if (node[k]) harvest(node[k], out, seen);
+    if (node[k]) harvest(node[k], out, seen, max);
   }
 }
 
-async function ytSearch(query) {
+/** Las listas que encuentra la búsqueda (no las canciones sueltas). */
+function harvestLists(node, out, seen) {
+  if (!node || typeof node !== "object" || out.length >= 12) return;
+  if (Array.isArray(node)) { for (const n of node) harvestLists(n, out, seen); return; }
+  const tipo = node.type || "";
+  if ((tipo === "MusicResponsiveListItem" || tipo === "MusicTwoRowItem")
+      && node.item_type === "playlist" && node.id && !seen.has(node.id)) {
+    seen.add(node.id);
+    out.push({ id: node.id, title: textOf(node.title) });
+    return;
+  }
+  for (const k of ["contents", "items", "sections", "results", "header", "shelves"]) {
+    if (node[k]) harvestLists(node[k], out, seen);
+  }
+}
+
+/** Busca canciones y sigue pidiendo páginas hasta juntar unas cuantas. */
+async function ytSearch(query, max) {
+  max = max || 100;
   const tube = await yt();
-  const res = await tube.music.search(query, { type: "song" });
+  let res = await tube.music.search(query, { type: "song" });
   const out = [], seen = new Set();
-  harvest(res, out, seen);
-  if (!out.length) harvest(await tube.music.search(query), out, seen);
-  return out.slice(0, 40);
+  harvest(res, out, seen, max);
+  let vueltas = 0;
+  while (res && res.has_continuation && out.length < max && vueltas++ < 8) {
+    try { res = await res.getContinuation(); } catch (e) { ytLog("continuación: " + porque(e)); break; }
+    harvest(res, out, seen, max);
+  }
+  if (!out.length) harvest(await tube.music.search(query), out, seen, max);
+  ytLog("búsqueda \"" + query + "\": " + out.length + " canciones");
+  return out.slice(0, max);
+}
+
+/** Una lista de verdad de YouTube Music, entera. */
+async function ytPlaylist(query, max) {
+  max = max || 200;
+  const tube = await yt();
+  const res = await tube.music.search(query, { type: "playlist" });
+  const listas = [];
+  harvestLists(res, listas, new Set());
+  for (const l of listas.slice(0, 3)) {
+    try {
+      let pl = await tube.music.getPlaylist(l.id);
+      const out = [], seen = new Set();
+      harvest(pl, out, seen, max);
+      let vueltas = 0;
+      while (pl && pl.has_continuation && out.length < max && vueltas++ < 20) {
+        pl = await pl.getContinuation();
+        harvest(pl, out, seen, max);
+      }
+      if (out.length >= 8) {
+        ytLog("lista \"" + l.title + "\": " + out.length + " canciones");
+        return { items: out.slice(0, max), title: l.title || query };
+      }
+    } catch (e) { ytLog("lista " + l.id + ": " + porque(e)); }
+  }
+  return null;
 }
 async function ytHome() {
   const tube = await yt();
   const feed = await tube.music.getHomeFeed();
   const out = [], seen = new Set();
-  harvest(feed, out, seen);
-  return out.slice(0, 40);
+  harvest(feed, out, seen, 80);
+  return out.slice(0, 80);
 }
 async function ytRelated(id) {
   const tube = await yt();
-  const up = await tube.music.getUpNext(id);
+  let up = await tube.music.getUpNext(id);
   const out = [], seen = new Set([id]);
-  harvest(up, out, seen);
-  return out.slice(0, 40);
+  harvest(up, out, seen, 80);
+  let vueltas = 0;
+  while (up && up.has_continuation && out.length < 80 && vueltas++ < 4) {
+    try { up = await up.getContinuation(); } catch (e) { break; }
+    harvest(up, out, seen, 80);
+  }
+  return out.slice(0, 80);
 }
 /* Google comprueba que el stream se baje con las mismas cabeceras del cliente
    con el que se pidió: si se mezclan, responde 403. Por eso cada cliente lleva
@@ -714,6 +769,10 @@ ipcMain.handle("yt-search", async (e, q) => {
 ipcMain.handle("yt-home", async () => {
   try { return { ok: true, items: await ytHome() }; }
   catch (err) { ytLog("búsqueda falló: " + porque(err)); return { ok: false, error: porque(err) }; }
+});
+ipcMain.handle("yt-playlist", async (e, q) => {
+  try { return { ok: true, lista: await ytPlaylist(q) }; }
+  catch (err) { ytLog("lista falló: " + porque(err)); return { ok: false, error: porque(err) }; }
 });
 ipcMain.handle("yt-related", async (e, id) => {
   try { return { ok: true, items: await ytRelated(id) }; }

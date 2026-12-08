@@ -282,7 +282,7 @@
 
 <header>
   <canvas id="logo"></canvas>
-  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.3.0</span></div>
+  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.4.0</span></div>
   <div class="sp"></div>
   <div class="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -925,6 +925,7 @@ function load(auto){
   kmsg(t.k ? "Pistas listas · elige qué escuchar" : "");
   loadLyrics(t);
   render();
+  if(t.yt) setTimeout(radioAmplia, 1500);          // la cola se alimenta sola
   if(auto) el.play().catch(()=>{});
   save();
 }
@@ -986,6 +987,26 @@ function step(d){
   if(i<0) i = S.queue.length-1;
   S.qi = i; load(true);
 }
+/** Mientras suena una de YouTube Music, va añadiendo parecidas al final. */
+let radioOcupada = false;
+async function radioAmplia(){
+  if(!E || radioOcupada) return;
+  const cur = S.queue[S.qi];
+  if(!cur || !cur.yt) return;
+  if(S.queue.length - S.qi > 4) return;          // aún queda cola de sobra
+  radioOcupada = true;
+  try{
+    const r = await E.ytRelated(cur.yt);
+    const vistas = new Set(S.queue.map(t=>t.yt).filter(Boolean));
+    const add = (r && r.ok ? r.items.map(ytTrack) : []).filter(t=>!vistas.has(t.yt));
+    if(add.length){
+      S.queue = S.queue.concat(add);
+      render();
+    }
+  }catch(e){}
+  radioOcupada = false;
+}
+
 /** Al acabar una de YouTube Music, sigue sola con canciones parecidas. */
 async function radio(){
   const cur = S.queue[S.qi];
@@ -1055,6 +1076,44 @@ function ytTrack(s){
 }
 function ytMsg(html){ $("#ytlist").innerHTML = `<div class="empty">${html}</div>`; }
 
+/* ------------------------- cambios de salida de audio ---------------------
+   Al conectar o soltar unos auriculares Bluetooth, Chromium deja el sonido
+   atado al aparato anterior y la canción se queda muda o parada. Aquí se
+   vuelve a enganchar a la salida que el sistema tenga ahora.               */
+let salidaOcupada = false;
+async function seguirSalida(motivo){
+  if(!ctx || salidaOcupada) return;
+  salidaOcupada = true;
+  const at = el.currentTime, sonaba = !el.paused;
+  try{
+    if(typeof ctx.setSinkId === "function") await ctx.setSinkId("");   // la salida por defecto
+    if(ctx.state !== "running") await ctx.resume();
+  }catch(e){
+    hint("No pude cambiar de salida de audio: " + (e && e.message || e), 6000);
+  }
+  if(sonaba){
+    try{ await el.play(); }catch(e){
+      try{ el.currentTime = at; await el.play(); }catch(e2){}
+    }
+  }
+  salidaOcupada = false;
+}
+if(navigator.mediaDevices && navigator.mediaDevices.addEventListener){
+  navigator.mediaDevices.addEventListener("devicechange", ()=>{
+    hint("Cambió la salida de audio");
+    setTimeout(()=>seguirSalida("aparatos"), 450);
+  });
+}
+/** Vigilante: si dice que suena pero el tiempo no avanza, vuelve a enganchar. */
+let ultimoT = -1, atascos = 0;
+setInterval(()=>{
+  if(!ctx || el.paused || !el.duration || el.readyState < 2){ ultimoT = el.currentTime; atascos = 0; return; }
+  if(Math.abs(el.currentTime - ultimoT) < 0.02){
+    if(++atascos >= 3){ atascos = 0; seguirSalida("atasco"); }
+  }else atascos = 0;
+  ultimoT = el.currentTime;
+}, 1000);
+
 /* --------------------------- listas sugeridas -----------------------------
    Una lista no guarda canciones: guarda una búsqueda, así siempre trae lo que
    hay ahora. Mismo catálogo y mismas búsquedas que en la app del teléfono.  */
@@ -1119,7 +1178,7 @@ function ytLists(){
       const i = document.createElement("i"); i.style.background = m.c; b.appendChild(i);
       const n = document.createElement("b"); n.textContent = m.n; b.appendChild(n);
       const s = document.createElement("span"); s.textContent = m.s; b.appendChild(s);
-      b.addEventListener("click", ()=>ytFind(m.q, m.n));
+      b.addEventListener("click", ()=>ytFind(m.q, m.n, true));
       row.appendChild(b);
     }
     d.appendChild(row);
@@ -1188,7 +1247,7 @@ function ytError(detalle){
     const x = document.createElement("button"); x.className = clase; x.textContent = txt;
     x.addEventListener("click", fn); row.appendChild(x); return x;
   };
-  boton("Reintentar", "btn", ()=>ytFind(ytLast.q, ytLast.t));
+  boton("Reintentar", "btn", ()=>ytFind(ytLast.q, ytLast.t, ytLast.l));
   boton("Iniciar sesión en YouTube", "chip", ()=>{ E.ytLogin(); hint("Inicia sesión en la ventana que se abrió y vuelve a buscar"); });
   boton("Ver registro", "chip", showLog);
   d.appendChild(row);
@@ -1211,12 +1270,24 @@ if(E){
 }
 
 let ytLast = { q:null, t:null };
-async function ytFind(query, titulo){
+async function ytFind(query, titulo, comoLista){
   if(!E) return;
   const q = (typeof query === "string" ? query : $("#ytq").value || "").trim();
   if(!q){ ytLists(); return; }                      // caja vacía: vuelven las listas
-  ytLast = { q, t: titulo || null };
+  ytLast = { q, t: titulo || null, l: !!comoLista };
   if(titulo) $("#ytq").value = titulo;
+  if(comoLista){
+    ytMsg("<p>Trayendo la lista «" + (titulo || q) + "» entera…</p>");
+    let r = null;
+    try{ r = await E.ytPlaylist(q); }catch(e){}
+    if(r && r.ok && r.lista && r.lista.items && r.lista.items.length){
+      ytShow({ ok:true, items:r.lista.items }, "");
+      $("#ytcount").textContent = r.lista.title + " · " + r.lista.items.length +
+        " canciones · doble clic para reproducir";
+      return;
+    }
+    // sin lista: se sigue con la búsqueda normal, que ya trae muchas
+  }
   ytMsg("<p>Buscando " + (titulo ? "«"+titulo+"»" : "en YouTube Music") + "…</p>");
   ytShow(await E.ytSearch(q), "No encontré nada para «" + (titulo || q) + "»");
 }
