@@ -257,13 +257,13 @@ final class NowPlayingPage extends LinearLayout {
             showStatus(v == HifiSettings.PURE ? "PURE: señal original, sin procesar"
                     : (v == HifiSettings.HIFI ? "HI-FI: fiel y limpio" : "POWER: graves y presencia DMG"));
         });
-        LinearLayout dials = new LinearLayout(host);
+        dials = new LinearLayout(host);
         dials.setOrientation(HORIZONTAL);
         dials.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(124), Ui.dp(124));
-        dlp.rightMargin = Ui.dp(14);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(100), Ui.dp(100));
+        dlp.rightMargin = Ui.dp(16);
         dials.addView(volPill, dlp);
-        dials.addView(sndPill, new LinearLayout.LayoutParams(Ui.dp(124), Ui.dp(124)));
+        dials.addView(sndPill, new LinearLayout.LayoutParams(Ui.dp(100), Ui.dp(100)));
         left.addView(dials, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
 
@@ -278,16 +278,16 @@ final class NowPlayingPage extends LinearLayout {
         panel.setClipChildren(false);
         body.setClipChildren(false);
         IconView prev = new IconView(host, Icons.PREV, Ui.WHITE);
-        prev.setScale(0.32f);
+        prev.setScale(0.30f);
         play = new PlayBeam(host);
         IconView next = new IconView(host, Icons.NEXT, Ui.WHITE);
-        next.setScale(0.32f);
-        controls.addView(prev, Ui.lp(Ui.dp(60), Ui.dp(60), 6, 0, 0, 0));
-        controls.addView(play, Ui.lp(Ui.dp(68), Ui.dp(68), 0, 0, 0, 0));
-        controls.addView(next, Ui.lp(Ui.dp(60), Ui.dp(60), 0, 0, 6, 0));
-        LayoutParams clp = new LayoutParams(Ui.dp(200), Ui.dp(72));
+        next.setScale(0.30f);
+        controls.addView(prev, Ui.lp(Ui.dp(58), Ui.dp(58), 8, 0, 0, 0));
+        controls.addView(play, Ui.lp(Ui.dp(94), Ui.dp(94), 0, 0, 0, 0));
+        controls.addView(next, Ui.lp(Ui.dp(58), Ui.dp(58), 0, 0, 8, 0));
+        LayoutParams clp = new LayoutParams(Ui.dp(226), Ui.dp(100));
         clp.gravity = Gravity.CENTER_HORIZONTAL;
-        clp.topMargin = Ui.dp(18);
+        clp.topMargin = Ui.dp(14);
         left.addView(controls, clp);
 
         play.setOnClickListener(v -> {
@@ -398,6 +398,7 @@ final class NowPlayingPage extends LinearLayout {
 
     private TextView karaokeTime;
     private android.media.AudioManager audio;
+    private LinearLayout dials;
     private GlassDial volPill;
     private GlassDial sndPill;
     /** Refleja el volumen del teléfono (también si se cambia con los botones físicos). */
@@ -426,6 +427,7 @@ final class NowPlayingPage extends LinearLayout {
         full = on;
         panel.setVisibility(on && karaoke ? GONE : (current == null ? GONE : VISIBLE));
         setPadding(Ui.dp(on ? 8 : 16), Ui.dp(on ? 0 : 8), Ui.dp(on ? 8 : 16), Ui.dp(on ? 0 : 6));
+        lyricsView.setTextSize(on ? 40 : 32);
     }
 
     private void setKaraoke(boolean on) {
@@ -437,6 +439,10 @@ final class NowPlayingPage extends LinearLayout {
         lyricsView.setVisibility(on ? VISIBLE : GONE);
         voiceRow.setVisibility(on ? VISIBLE : GONE);
         tuneRow.setVisibility(on ? VISIBLE : GONE);
+        // con la letra en pantalla manda el texto: letra grande, sin los mandos
+        lyricsView.setTextSize(full ? 40 : 32);
+        lyricsView.setInsets(Ui.dp(44), Ui.dp(52));
+        if (dials != null) dials.setVisibility(on ? GONE : VISIBLE);
         if (!on) {
             // Al salir del karaoke la voz vuelve a sonar normal
             SoundSettings.setVocalCut(0f);

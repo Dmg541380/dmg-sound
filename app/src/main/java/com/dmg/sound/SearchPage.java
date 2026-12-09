@@ -10,6 +10,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -95,9 +96,7 @@ final class SearchPage extends LinearLayout {
     /** Un título y su fila de listas, que se desliza de lado. */
     private void section(String title, List<Mixes.Mix> mixes) {
         if (mixes.isEmpty()) return;
-        TextView t = Ui.text(host, title, 18, Ui.WHITE, true);
-        t.setPadding(Ui.dp(2), Ui.dp(14), 0, Ui.dp(8));
-        results.addView(t);
+        results.addView(heading(title));
 
         HorizontalScrollView row = new HorizontalScrollView(host);
         row.setHorizontalScrollBarEnabled(false);
@@ -109,32 +108,75 @@ final class SearchPage extends LinearLayout {
         results.addView(row);
     }
 
-    /** Una lista: nombre grande en su color y una línea de ayuda debajo. */
+    /** Una lista: esfera con su color, el nombre debajo y la línea de ayuda. */
     private View card(final Mixes.Mix m) {
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(VERTICAL);
-        box.setBackground(Ui.glass(18, Ui.fill(), Ui.stroke()));
-        box.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-        box.setMinimumWidth(Ui.dp(152));
-        box.setMinimumHeight(Ui.dp(84));
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        View dot = new View(host);
-        dot.setBackground(Ui.glass(99, m.color, 0));
-        box.addView(dot, Ui.lp(Ui.dp(26), Ui.dp(4), 0, 0, 0, 10));
+        MixOrb orb = new MixOrb(host, m.name, m.color);
+        box.addView(orb, new LinearLayout.LayoutParams(Ui.dp(118), Ui.dp(118)));
 
-        box.addView(Ui.oneLine(host, m.name, 16, Ui.WHITE, true));
-        TextView note = Ui.text(host, m.note, 11.5f, Ui.MUTED, false);
-        box.addView(note, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 0));
+        TextView nombre = Ui.oneLine(host, m.name, 14.5f, Ui.WHITE, true);
+        nombre.setGravity(Gravity.CENTER);
+        box.addView(nombre, Ui.lp(Ui.dp(118), ViewGroup.LayoutParams.WRAP_CONTENT, 0, 8, 0, 0));
+
+        TextView note = Ui.oneLine(host, m.note, 11.5f, Ui.MUTED, false);
+        note.setGravity(Gravity.CENTER);
+        box.addView(note, Ui.lp(Ui.dp(118), ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1, 0, 0));
 
         box.setOnClickListener(v -> {
             input.setText(m.name);
             search(m.query, m.name);
         });
-        LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 10, 0);
-        box.setLayoutParams(lp);
+        box.setLayoutParams(Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 14, 0));
         return box;
+    }
+
+    /** Fila que se desliza con las primeras canciones encontradas, en esferas. */
+    private View picks(final List<Track> found) {
+        HorizontalScrollView row = new HorizontalScrollView(host);
+        row.setHorizontalScrollBarEnabled(false);
+        row.setClipToPadding(false);
+        LinearLayout line = new LinearLayout(host);
+        line.setOrientation(HORIZONTAL);
+        int n = Math.min(10, found.size());
+        for (int i = 0; i < n; i++) {
+            final int index = i;
+            Track t = found.get(i);
+
+            LinearLayout box = new LinearLayout(host);
+            box.setOrientation(VERTICAL);
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+
+            ImageView art = new ImageView(host);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            Orb.apply(art);
+            ImageLoader.load(t.thumb, art);
+            box.addView(art, new LinearLayout.LayoutParams(Ui.dp(118), Ui.dp(118)));
+
+            TextView tit = Ui.oneLine(host, t.title, 14.5f, Ui.WHITE, true);
+            tit.setGravity(Gravity.CENTER);
+            box.addView(tit, Ui.lp(Ui.dp(118), ViewGroup.LayoutParams.WRAP_CONTENT, 0, 8, 0, 0));
+
+            TextView art2 = Ui.oneLine(host, t.artist, 11.5f, Ui.MUTED, false);
+            art2.setGravity(Gravity.CENTER);
+            box.addView(art2, Ui.lp(Ui.dp(118), ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1, 0, 0));
+
+            box.setOnClickListener(v -> host.playQueue(found, index));
+            line.addView(box, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 14, 0));
+        }
+        row.addView(line);
+        return row;
+    }
+
+    /** Título de sección, como en las pantallas de música. */
+    private TextView heading(String text) {
+        TextView t = Ui.text(host, text, 18, Ui.WHITE, true);
+        t.setPadding(Ui.dp(2), Ui.dp(16), 0, Ui.dp(10));
+        return t;
     }
 
     /** Pregunta la edad. Se puede dejar sin responder. */
@@ -217,7 +259,14 @@ final class SearchPage extends LinearLayout {
                         status.setText(titulo != null
                                 ? titulo + " · " + found.size() + " canciones"
                                 : found.size() + " canciones");
-                        TrackRows.fill(results, found, host);
+                        results.removeAllViews();
+                        results.addView(heading(titulo != null ? titulo : "Lo mejor"));
+                        results.addView(picks(found));
+                        results.addView(heading("Todas las canciones"));
+                        LinearLayout lista = new LinearLayout(host);
+                        lista.setOrientation(VERTICAL);
+                        results.addView(lista);
+                        TrackRows.fill(lista, found, host);
                     }
                 });
             } catch (final Exception e) {

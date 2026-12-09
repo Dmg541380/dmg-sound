@@ -123,8 +123,8 @@ final class FloatingPlayer {
 
         art = new ImageView(app);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.setBackground(Ui.glass(26, Ui.fill(), 0));
-        Ui.round(art, 26);
+        // carátula redonda, igual que en el resto de la app
+        Orb.apply(art);
         top.addView(art, new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(52)));
         face = new FaceView(app);
         face.setVisibility(View.GONE);

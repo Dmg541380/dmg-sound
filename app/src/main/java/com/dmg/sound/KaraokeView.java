@@ -58,6 +58,9 @@ final class KaraokeView extends View {
     private boolean dragging;
     private int current = -1;
     private float fraction;
+    private float sizeDp = 26;     // tamaño de la letra
+    private int topInset;          // hueco de las píldoras de arriba
+    private int bottomInset;       // hueco de la fila de sincronía
 
     KaraokeView(Context c) {
         super(c);
@@ -83,6 +86,29 @@ final class KaraokeView extends View {
                 if (onTap != null && !dragging) tapAt(e.getY());
             }
         });
+    }
+
+    /** Tamaño de la letra, en dp. Más grande en pantalla completa. */
+    void setTextSize(float dp) {
+        if (Math.abs(dp - sizeDp) < 0.5f) return;
+        sizeDp = dp;
+        base.setTextSize(Ui.dp(dp));
+        lit.setTextSize(Ui.dp(dp));
+        layoutWidth = 0;
+        buildLayouts();
+        invalidate();
+    }
+
+    /** Huecos arriba y abajo para que la letra no quede debajo de las píldoras. */
+    void setInsets(int top, int bottom) {
+        topInset = top;
+        bottomInset = bottom;
+        invalidate();
+    }
+
+    /** Altura donde se centra la línea que suena. */
+    private float midY() {
+        return (getHeight() + topInset - bottomInset) / 2f;
     }
 
     /** Toque simple (pantalla completa); el salto a una línea pasa a mantener pulsado. */
@@ -143,7 +169,7 @@ final class KaraokeView extends View {
         litLayouts = new StaticLayout[lines.size()];
         tops = new float[lines.size()];
         float y = 0;
-        float gap = Ui.dp(synced ? 20 : 12);
+        float gap = Ui.dp((synced ? 20 : 12) * (sizeDp / 26f));
         for (int i = 0; i < lines.size(); i++) {
             String t = lines.get(i).text;
             if (t.isEmpty()) t = "♪";
@@ -266,10 +292,10 @@ final class KaraokeView extends View {
 
         for (int i = 0; i < layouts.length; i++) {
             StaticLayout l = layouts[i];
-            float top = h / 2f - offset + tops[i];
+            float top = midY() - offset + tops[i];
             if (top > h || top + l.getHeight() < 0) continue;
             float mid = top + l.getHeight() / 2f;
-            float dist = Math.abs(mid - h / 2f) / (h / 2f);
+            float dist = Math.abs(mid - midY()) / Math.max(1f, midY());
             boolean isCur = synced && i == current;
             float alpha = isCur ? 1f : Math.max(0.10f, (synced ? 0.55f : 0.85f) - dist * 0.55f);
             float scale = isCur ? 1f : 0.9f;
@@ -308,7 +334,7 @@ final class KaraokeView extends View {
 
     private void tapAt(float y) {
         if (!synced || seeker == null || layouts.length == 0) return;
-        float listY = y - getHeight() / 2f + offset;
+        float listY = y - midY() + offset;
         for (int i = 0; i < layouts.length; i++) {
             if (listY >= tops[i] - Ui.dp(8) && listY <= tops[i] + layouts[i].getHeight() + Ui.dp(8)) {
                 long ms = Math.max(0, lines.get(i).ms - 50);
