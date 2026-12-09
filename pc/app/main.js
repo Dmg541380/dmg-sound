@@ -718,6 +718,77 @@ async function createWindow() {
   win.on("unmaximize", () => win.webContents.send("win-state", false));
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
   await win.loadURL(`http://127.0.0.1:${port}/`);
+  setTimeout(() => { mirarVersion(); }, 4000);   // sin estorbar al arranque
+}
+
+/* ------------------------- versiones nuevas (PC) --------------------------
+   Se mira un archivo pequeño del repositorio al arrancar. Si hay una versión
+   más nueva se avisa en la ventana; al aceptar, se baja el instalador a la
+   carpeta de descargas y se abre.                                           */
+const FUENTE_VER =
+  "https://raw.githubusercontent.com/Dmg541380/dmg-sound/main/descargas/version.json";
+
+/** Compara 1.4.10 con 1.4.9 como números, no como texto. */
+function masNueva(a, b) {
+  const pa = String(a).split(".").map(n => parseInt(n, 10) || 0);
+  const pb = String(b).split(".").map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+let novedad = null;                     // { version, exe, notas }
+
+async function mirarVersion() {
+  try {
+    const r = await appFetch(FUENTE_VER, { headers: { "Cache-Control": "no-cache" } });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = JSON.parse(await r.text());
+    const pc = j && j.pc;
+    ytLog("versión publicada: " + (pc && pc.version) + " · instalada: " + app.getVersion());
+    if (!pc || !pc.version || !masNueva(pc.version, app.getVersion())) return null;
+    novedad = { version: pc.version, exe: pc.exe || "", notas: pc.notas || "" };
+    if (win && !win.isDestroyed()) win.webContents.send("update-found", novedad);
+    return novedad;
+  } catch (e) {
+    ytLog("versión: " + porque(e));
+    return null;
+  }
+}
+
+/** Baja el instalador contando el avance y lo abre al terminar. */
+async function bajarActualizacion() {
+  if (!novedad || !novedad.exe) throw new Error("No hay instalador publicado todavía");
+  const destino = path.join(app.getPath("downloads"),
+    "DMG-Sound-PC-" + novedad.version + "-instalador.exe");
+  const r = await appFetch(novedad.exe);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const total = parseInt(r.headers.get("content-length") || "0", 10);
+  const parcial = destino + ".parte";
+  const salida = fs.createWriteStream(parcial);
+  let bajado = 0, ultimo = 0;
+  const lector = r.body.getReader();
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    bajado += value.length;
+    salida.write(Buffer.from(value));
+    const ahora = Date.now();
+    if (ahora - ultimo > 200) {
+      ultimo = ahora;
+      try {
+        if (win && !win.isDestroyed()) {
+          win.webContents.send("update-progress", total ? bajado / total : 0);
+        }
+      } catch (_) {}
+    }
+  }
+  await new Promise(res => salida.end(res));
+  await fsp.rename(parcial, destino);
+  shell.openPath(destino);               // lo abre el instalador de Windows
+  return destino;
 }
 
 app.whenReady().then(createWindow);
@@ -726,6 +797,14 @@ app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWind
 
 /* ----------------------------------- IPC ----------------------------------- */
 ipcMain.handle("port", () => port);
+ipcMain.handle("update-check", async () => {
+  const n = await mirarVersion();
+  return { ok: true, novedad: n, version: app.getVersion() };
+});
+ipcMain.handle("update-get", async () => {
+  try { return { ok: true, archivo: await bajarActualizacion() }; }
+  catch (e) { return { ok: false, error: porque(e) }; }
+});
 /* Los ajustes van a un archivo propio: el servidor local abre un puerto
    distinto en cada arranque y el almacen del navegador se guarda por origen,
    asi que alli se perdia todo entre arranques. */

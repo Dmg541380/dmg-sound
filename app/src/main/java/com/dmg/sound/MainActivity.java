@@ -90,6 +90,9 @@ public class MainActivity extends Activity {
         }
     };
 
+    /** APK bajado que espera a que des permiso para instalar. */
+    android.net.Uri pendingUpdate;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -199,6 +202,10 @@ public class MainActivity extends Activity {
             final int y = startSettingsScroll;
             settings.post(() -> settings.scrollTo(0, y));
         }
+        // ¿hay versión nueva? se mira en segundo plano y solo avisa si la hay
+        root.postDelayed(() -> {
+            if (!isFinishing()) Updater.checkOnStart(this);
+        }, 2500);
 
         client.connect(this);
         client.whenReady(p -> {
@@ -284,6 +291,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (settings != null) settings.refreshStatus();
+        Updater.resume(this);        // vuelve del permiso de instalar
         // si Android rechazó proteger la IA mientras la app estaba en segundo plano, se reintenta ahora
         try {
             Player p = client.player();

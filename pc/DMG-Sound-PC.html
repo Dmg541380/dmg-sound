@@ -271,6 +271,15 @@
   #pane-lyr .head{display:none}
   #pane-lyr .kbar{padding:0 6px 6px;gap:10px}
   #pane-lyr .scroll{padding:0 6px 0}
+  /* aviso de versión nueva, junto al nombre */
+  .nuevo{
+    display:none;align-items:center;margin-left:12px;padding:5px 12px;border-radius:999px;
+    background:rgba(190,140,255,.16);border:1px solid rgba(190,140,255,.5);color:#fff;
+    font:inherit;font-size:12px;cursor:pointer;-webkit-app-region:no-drag
+  }
+  .nuevo:hover{background:rgba(190,140,255,.28)}
+  .nuevo.on{display:inline-flex}
+
   /* el pie no se toca: encogerlo recortaba las etiquetas de los mandos */
   .hint{position:fixed;left:50%;bottom:calc(var(--footer) + 18px);transform:translateX(-50%);
     padding:9px 16px;border-radius:14px;font-size:12.5px;background:rgba(16,16,18,.94);
@@ -288,7 +297,7 @@
 
 <header>
   <canvas id="logo"></canvas>
-  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.4.1</span></div>
+  <div class="brand"><b>DMG</b> Sound <span class="ver">PC 1.5.0</span><button id="nuevo" class="nuevo"></button></div>
   <div class="sp"></div>
   <div class="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -1081,6 +1090,38 @@ function ytTrack(s){
   };
 }
 function ytMsg(html){ $("#ytlist").innerHTML = `<div class="empty">${html}</div>`; }
+
+/* --------------------------- versiones nuevas -----------------------------
+   El proceso principal mira el repositorio al arrancar; aquí solo se enseña
+   el aviso y se pide la descarga.                                          */
+const btnNuevo = $("#nuevo");
+let bajandoVer = false;
+if(E && E.onUpdate){
+  E.onUpdate(n => {
+    if(!n) return;
+    btnNuevo.textContent = "Nueva versión " + n.version + " · Descargar";
+    btnNuevo.title = n.notas || "";
+    btnNuevo.classList.add("on");
+  });
+  E.onUpdateProgress(f => {
+    if(!bajandoVer) return;
+    btnNuevo.textContent = "Bajando… " + Math.round((f||0)*100) + "%";
+  });
+  btnNuevo.addEventListener("click", async () => {
+    if(bajandoVer) return;
+    bajandoVer = true;
+    btnNuevo.textContent = "Bajando…";
+    const r = await E.updateGet();
+    if(r && r.ok){
+      btnNuevo.textContent = "Abriendo el instalador…";
+      hint("Cierra DMG Sound para que el instalador termine", 8000);
+    }else{
+      bajandoVer = false;
+      btnNuevo.textContent = "Reintentar la descarga";
+      hint("No pude bajarla: " + (r && r.error || "sin detalle"), 7000);
+    }
+  });
+}
 
 /* ------------------------- cambios de salida de audio ---------------------
    Al conectar o soltar unos auriculares Bluetooth, Chromium deja el sonido

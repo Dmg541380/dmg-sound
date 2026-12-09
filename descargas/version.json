@@ -1,0 +1,14 @@
+{
+  "comoPublicar": "Sube el APK o el instalador a esta misma carpeta y cambia aqui el numero y el enlace. La app de Android compara versionCode; la de PC compara version. Si el campo apk o exe queda vacio, la app solo avisa y abre la pagina de descargas.",
+  "android": {
+    "versionCode": 83,
+    "versionName": "9.15",
+    "apk": "",
+    "notas": "Avisa de versiones nuevas y las instala. Letra grande, boton de reproducir mas grande y listas en esfera."
+  },
+  "pc": {
+    "version": "1.5.0",
+    "exe": "https://github.com/Dmg541380/dmg-sound/raw/main/descargas/DMG-Sound-PC-1.5.0-instalador.exe",
+    "notas": "Avisa de versiones nuevas y baja el instalador sola."
+  }
+}

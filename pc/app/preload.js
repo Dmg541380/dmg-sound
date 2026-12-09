@@ -26,5 +26,9 @@ contextBridge.exposeInMainWorld("dmg", {
   onKaraokeProgress: cb => ipcRenderer.on("karaoke-progress", (e, m) => cb(m)),
   win: action => ipcRenderer.invoke("win", action),
   openExternal: url => ipcRenderer.invoke("open-external", url),
-  onWinState: cb => ipcRenderer.on("win-state", (e, max) => cb(max))
+  onWinState: cb => ipcRenderer.on("win-state", (e, max) => cb(max)),
+  updateCheck: () => ipcRenderer.invoke("update-check"),
+  updateGet: () => ipcRenderer.invoke("update-get"),
+  onUpdate: cb => ipcRenderer.on("update-found", (e, n) => cb(n)),
+  onUpdateProgress: cb => ipcRenderer.on("update-progress", (e, f) => cb(f))
 });

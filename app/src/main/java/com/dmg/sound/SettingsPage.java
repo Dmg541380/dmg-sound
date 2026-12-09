@@ -495,7 +495,28 @@ final class SettingsPage extends ScrollView {
         about.addView(donate, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 12, 0, 4));
 
-        TextView ver = Ui.text(host, "Versión 9.12", 12, Ui.MUTED, false);
+        // Buscar versión nueva a mano (al abrir la app se mira solo)
+        TextView buscarVer = Ui.text(host, "Buscar actualizaciones", 15, Ui.WHITE, true);
+        buscarVer.setGravity(Gravity.CENTER);
+        buscarVer.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(10));
+        buscarVer.setBackground(PlayerSkin.frost(22));
+        buscarVer.setOnClickListener(v -> {
+            android.widget.Toast.makeText(host, "Mirando si hay versión nueva…",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            Updater.check(host, true);
+        });
+        about.addView(buscarVer, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 8, 0, 4));
+
+        // la versión sale del propio paquete: así nunca se queda vieja aquí
+        String vn = "";
+        try {
+            vn = host.getPackageManager().getPackageInfo(host.getPackageName(), 0).versionName;
+        } catch (Throwable ignored) {
+            // sin nombre de versión se deja en blanco
+        }
+        TextView ver = Ui.text(host, "Versión " + (vn == null || vn.isEmpty() ? "—" : vn),
+                12, Ui.MUTED, false);
         ver.setGravity(Gravity.CENTER);
         about.addView(ver, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 10));
