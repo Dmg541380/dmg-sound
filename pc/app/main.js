@@ -763,8 +763,10 @@ async function bajarActualizacion() {
   if (!novedad || !novedad.exe) throw new Error("No hay instalador publicado todavía");
   const destino = path.join(app.getPath("downloads"),
     "DMG-Sound-PC-" + novedad.version + "-instalador.exe");
+  ytLog("bajando " + novedad.exe + " → " + destino);
   const r = await appFetch(novedad.exe);
   if (!r.ok) throw new Error("HTTP " + r.status);
+  if (!r.body) throw new Error("respuesta sin cuerpo");
   const total = parseInt(r.headers.get("content-length") || "0", 10);
   const parcial = destino + ".parte";
   const salida = fs.createWriteStream(parcial);
@@ -802,8 +804,14 @@ ipcMain.handle("update-check", async () => {
   return { ok: true, novedad: n, version: app.getVersion() };
 });
 ipcMain.handle("update-get", async () => {
-  try { return { ok: true, archivo: await bajarActualizacion() }; }
-  catch (e) { return { ok: false, error: porque(e) }; }
+  try {
+    const f = await bajarActualizacion();
+    ytLog("actualización bajada en " + f);
+    return { ok: true, archivo: f };
+  } catch (e) {
+    ytLog("actualización falló: " + porque(e));
+    return { ok: false, error: porque(e) };
+  }
 });
 /* Los ajustes van a un archivo propio: el servidor local abre un puerto
    distinto en cada arranque y el almacen del navegador se guarda por origen,
