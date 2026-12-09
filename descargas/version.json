@@ -3,8 +3,9 @@
   "android": {
     "versionCode": 83,
     "versionName": "9.15",
-    "apk": "",
-    "notas": "Avisa de versiones nuevas y las instala. Letra grande, boton de reproducir mas grande y listas en esfera."
+    "apk": "https://github.com/Dmg541380/dmg-sound/raw/main/descargas/DMG-Sound-9.15.apk",
+    "notas": "Avisa de versiones nuevas y las instala. Letra grande, boton de reproducir mas grande y listas en esfera.",
+    "firma": "Android Debug (SHA-256 12d911689c493ae5…). Las versiones siguientes deben ir firmadas con la MISMA clave o Android rechaza la actualización."
   },
   "pc": {
     "version": "1.5.0",
