@@ -2,6 +2,22 @@ plugins {
     id 'com.android.application'
 }
 
+// ---------------------------------------------------------------- firma
+// La clave va en app/firma.properties (fuera del repositorio) y apunta a un
+// archivo .jks. Si no está, las compilaciones de publicación se firman con la
+// de depuración, así compilar nunca falla por esto.
+def firmaProps = new Properties()
+def firmaFile = rootProject.file('app/firma.properties')
+if (firmaFile.exists()) {
+    firmaFile.withInputStream { firmaProps.load(it) }
+}
+def rutaClave = firmaProps['storeFile']
+def tengoFirma = rutaClave != null && rootProject.file(rutaClave).exists()
+if (firmaFile.exists() && !tengoFirma) {
+    println "DMG: app/firma.properties apunta a una clave que no existe (" + rutaClave +
+            "); se firmará con la de depuración."
+}
+
 android {
     namespace 'com.dmg.sound'
     compileSdk 34
@@ -16,10 +32,29 @@ android {
         multiDexEnabled true
     }
 
+    signingConfigs {
+        // solo se crea si la clave está de verdad: así nunca queda media firma
+        if (tengoFirma) {
+            propia {
+                storeFile = rootProject.file(rutaClave)
+                storePassword = firmaProps['storePassword']
+                keyAlias = firmaProps['keyAlias']
+                keyPassword = firmaProps['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Sin ofuscar: NewPipe y ONNX usan reflexión y R8 los rompería
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            debuggable false
+            signingConfig = tengoFirma ? signingConfigs.propia : signingConfigs.debug
+        }
+        debug {
+            // la de siempre, para probar en el teléfono
+            debuggable true
         }
     }
 

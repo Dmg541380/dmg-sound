@@ -25,3 +25,7 @@ pc/app/node_modules/
 pc/dist/
 pc/app/vendor/
 pc/app/renderer/ort/
+
+# Firma de la app: la clave y sus contrasenas se quedan en el telefono
+app/firma.properties
+app/firma/

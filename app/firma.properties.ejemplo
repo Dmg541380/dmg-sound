@@ -1,0 +1,11 @@
+# Copia este archivo como  app/firma.properties  y deja ahi tus datos.
+# Ese archivo y la clave NO se suben al repositorio (ya estan en .gitignore).
+#
+# Lo mas facil: usa la misma clave con la que ya esta firmada la app instalada,
+# que es la de depuracion de Android. Sus contrasenas son siempre estas tres,
+# no tienes que inventarte nada; solo copia el archivo debug.keystore a
+# app/firma/dmg.jks (mira docs/firma.md).
+storeFile=app/firma/dmg.jks
+storePassword=android
+keyAlias=androiddebugkey
+keyPassword=android
