@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>DMG Sound</title>
+<style>
+  :root{ --acc:#BF5AF2; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:transparent;overflow:hidden;
+    font-family:"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none;cursor:default}
+
+  .carta{
+    position:absolute;inset:10px;border-radius:24px;padding:0 14px;
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
+    background:linear-gradient(180deg,rgba(30,28,38,.93),rgba(16,15,22,.95));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.18),
+               0 18px 40px -16px #000;
+    backdrop-filter:blur(26px) saturate(150%);
+    -webkit-app-region:drag;
+  }
+
+  /* portada en esfera, con el anillo de tiempo alrededor */
+  .porta{position:relative;width:64px;height:64px;flex:none;-webkit-app-region:no-drag;cursor:pointer}
+  .porta canvas{position:absolute;inset:0;width:64px;height:64px}
+  .porta img{position:absolute;left:7px;top:7px;width:50px;height:50px;border-radius:50%;
+    object-fit:cover;background:#17171d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  .porta .nota{position:absolute;inset:7px;border-radius:50%;display:grid;place-items:center;
+    color:rgba(255,255,255,.45);font-size:20px;background:#17171d}
+
+  .texto{min-width:0}
+  .texto h1{margin:0;font-size:14.5px;font-weight:600;letter-spacing:.1px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .texto p{margin:2px 0 0;font-size:11.5px;color:rgba(255,255,255,.55);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .texto .t{margin-top:4px;font-size:10.5px;color:rgba(255,255,255,.38);
+    font-variant-numeric:tabular-nums}
+
+  .mandos{display:flex;align-items:center;gap:4px;-webkit-app-region:no-drag}
+  button{
+    border:0;background:transparent;color:#fff;cursor:pointer;border-radius:50%;
+    display:grid;place-items:center;transition:background .15s,transform .1s
+  }
+  button:hover{background:rgba(255,255,255,.1)}
+  button:active{transform:scale(.92)}
+  .chico{width:30px;height:30px}
+  .chico svg{width:16px;height:16px}
+  .grande{width:42px;height:42px;background:#fff;color:#0a0a0b;
+    box-shadow:0 0 22px -4px rgba(191,90,242,.75)}
+  .grande:hover{background:#fff}
+  .grande svg{width:18px;height:18px}
+  svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .grande svg{fill:currentColor;stroke:none}
+
+  /* volver a la ventana grande */
+  .abrir{position:absolute;right:16px;top:14px;width:22px;height:22px;
+    color:rgba(255,255,255,.5);-webkit-app-region:no-drag}
+  .abrir svg{width:12px;height:12px}
+</style>
+</head>
+<body>
+<div class="carta">
+  <div class="porta" id="porta" title="Reproducir o pausar">
+    <canvas id="anillo"></canvas>
+    <div class="nota" id="nota">&#9834;</div>
+    <img id="art" alt="" hidden>
+  </div>
+
+  <div class="texto">
+    <h1 id="tit">DMG Sound</h1>
+    <p id="art2">Nada sonando</p>
+    <div class="t"><span id="pos">0:00</span> · <span id="dur">0:00</span></div>
+  </div>
+
+  <div class="mandos">
+    <button class="chico" id="prev" title="Anterior">
+      <svg viewBox="0 0 24 24"><path d="M18 6v12L8 12z" fill="currentColor" stroke="none"/><path d="M6 5v14"/></svg>
+    </button>
+    <button class="grande" id="play" title="Reproducir">
+      <svg id="icono" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>
+    </button>
+    <button class="chico" id="next" title="Siguiente">
+      <svg viewBox="0 0 24 24"><path d="M6 6v12l10-6z" fill="currentColor" stroke="none"/><path d="M18 5v14"/></svg>
+    </button>
+  </div>
+
+  <button class="abrir" id="abrir" title="Abrir DMG Sound">
+    <svg viewBox="0 0 12 12"><path d="M4 1.5h6.5V8M10.5 1.5L5 7"/><path d="M8 10.5H1.5V4"/></svg>
+  </button>
+</div>
+
+<script>
+const E = window.dmg || null;
+const $ = s => document.querySelector(s);
+const anillo = $("#anillo"), g = anillo.getContext("2d");
+let estado = { playing:false, pos:0, dur:0, energy:0, acc:"#BF5AF2" };
+
+function fmt(s){
+  s = Math.max(0, Math.floor(s || 0));
+  return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
+}
+
+/** El mismo anillo de la ventana grande, en pequeño. */
+function pinta(){
+  const dpr = window.devicePixelRatio || 1, lado = 64;
+  if (anillo.width !== lado*dpr){ anillo.width = anillo.height = lado*dpr; }
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,lado,lado);
+  const c = lado/2, R = c - 6;
+  const frac = estado.dur ? Math.min(1, Math.max(0, estado.pos/estado.dur)) : 0;
+
+  g.lineCap = "round";
+  g.lineWidth = 2;
+  g.strokeStyle = "rgba(255,255,255,.2)";
+  g.beginPath(); g.arc(c,c,R,0,Math.PI*2); g.stroke();
+
+  const st = -Math.PI/2;
+  if (frac > 0.002){
+    g.lineWidth = 2.4; g.strokeStyle = "rgba(255,255,255,.92)";
+    g.beginPath(); g.arc(c,c,R,st,st+frac*Math.PI*2); g.stroke();
+  }
+  // bolita de luz, con sitio de sobra para su halo
+  const a = st + frac*Math.PI*2, bx = c + Math.cos(a)*R, by = c + Math.sin(a)*R;
+  const br = 3 + 2.4*estado.energy;
+  const halo = g.createRadialGradient(bx,by,0,bx,by,br*2.2);
+  halo.addColorStop(0,"rgba(255,255,255,.95)");
+  halo.addColorStop(.3, estado.acc + "cc");
+  halo.addColorStop(1, estado.acc + "00");
+  g.fillStyle = halo; g.beginPath(); g.arc(bx,by,br*2.2,0,Math.PI*2); g.fill();
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(bx,by,br*.55,0,Math.PI*2); g.fill();
+
+  requestAnimationFrame(pinta);
+}
+requestAnimationFrame(pinta);
+
+function icono(sonando){
+  $("#icono").innerHTML = sonando
+    ? '<path d="M9 5h3v14H9zM14 5h3v14h-3z"/>'
+    : '<path d="M8 5l11 7-11 7z"/>';
+  $("#play").title = sonando ? "Pausar" : "Reproducir";
+}
+
+if (E && E.onMiniState){
+  E.onMiniState(s => {
+    if (!s) return;
+    estado = Object.assign(estado, s);
+    $("#tit").textContent = s.title || "DMG Sound";
+    $("#art2").textContent = s.artist || "";
+    $("#pos").textContent = fmt(s.pos);
+    $("#dur").textContent = fmt(s.dur);
+    if (s.acc) document.documentElement.style.setProperty("--acc", s.acc);
+    const img = $("#art");
+    if (s.pic){
+      if (img.getAttribute("src") !== s.pic) img.src = s.pic;
+      img.hidden = false; $("#nota").style.display = "none";
+    } else {
+      img.hidden = true; $("#nota").style.display = "grid";
+    }
+    icono(s.playing);
+  });
+}
+
+const manda = c => { if (E && E.miniCmd) E.miniCmd(c); };
+$("#play").onclick  = () => manda("play");
+$("#prev").onclick  = () => manda("prev");
+$("#next").onclick  = () => manda("next");
+$("#porta").onclick = () => manda("play");
+$("#abrir").onclick = () => manda("abrir");
+document.querySelector(".carta").ondblclick = () => manda("abrir");
+</script>
+</body>
+</html>

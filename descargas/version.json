@@ -8,8 +8,8 @@
     "firma": "Android Debug (SHA-256 12d911689c493ae5…). Las versiones siguientes deben ir firmadas con la MISMA clave o Android rechaza la actualización."
   },
   "pc": {
-    "version": "1.5.0",
-    "exe": "https://github.com/Dmg541380/dmg-sound/raw/main/descargas/DMG-Sound-PC-1.5.0-instalador.exe",
-    "notas": "Avisa de versiones nuevas y baja el instalador sola."
+    "version": "1.6.0",
+    "exe": "https://github.com/Dmg541380/dmg-sound/raw/main/descargas/DMG-Sound-PC-1.6.0-instalador.exe",
+    "notas": "Mini reproductor al minimizar, logo de la app en la cabecera y la luz del anillo ya no se recorta."
   }
 }

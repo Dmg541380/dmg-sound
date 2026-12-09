@@ -7,7 +7,8 @@
  */
 "use strict";
 
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, net, session: eSession } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, net, screen,
+        session: eSession } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const fsp = fs.promises;
@@ -719,6 +720,11 @@ async function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
   await win.loadURL(`http://127.0.0.1:${port}/`);
   setTimeout(() => { mirarVersion(); }, 4000);   // sin estorbar al arranque
+
+  win.on("minimize", () => { ytLog("ventana minimizada"); abrirMini(); });
+  win.on("restore", () => cerrarMini());
+  win.on("show", () => cerrarMini());
+  win.on("closed", () => cerrarMini());
 }
 
 /* ------------------------- versiones nuevas (PC) --------------------------
@@ -793,12 +799,68 @@ async function bajarActualizacion() {
   return destino;
 }
 
+/* ------------------------- mini reproductor ------------------------------
+   Al minimizar la ventana grande se abre una tarjeta pequeña, siempre
+   visible, con la canción y los mandos. El audio sigue sonando en la ventana
+   grande: esta solo enseña el estado y le manda órdenes.                    */
+let mini = null;
+
+function abrirMini() {
+  if (mini && !mini.isDestroyed()) { mini.showInactive(); return; }
+  const pantalla = screen.getPrimaryDisplay().workArea;
+  const ancho = 380, alto = 132;
+  mini = new BrowserWindow({
+    width: ancho,
+    height: alto,
+    x: pantalla.x + pantalla.width - ancho - 18,
+    y: pantalla.y + pantalla.height - alto - 18,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true }
+  });
+  mini.loadURL(`http://127.0.0.1:${port}/mini.html`);
+  mini.once("ready-to-show", () => {
+    mini.showInactive();                       // aparece sin robar el foco
+    if (win && !win.isDestroyed()) win.webContents.send("mini-open", true);
+  });
+  mini.on("closed", () => { mini = null; });
+}
+
+function cerrarMini() {
+  if (mini && !mini.isDestroyed()) mini.close();
+  mini = null;
+  if (win && !win.isDestroyed()) win.webContents.send("mini-open", false);
+}
+
 app.whenReady().then(createWindow);
 app.on("window-all-closed", () => app.quit());
 app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 
 /* ----------------------------------- IPC ----------------------------------- */
 ipcMain.handle("port", () => port);
+ipcMain.handle("mini-abrir", () => {
+  abrirMini();
+  if (win && !win.isDestroyed()) win.minimize();
+  return true;
+});
+ipcMain.on("mini-state", (e, estado) => {
+  if (mini && !mini.isDestroyed()) mini.webContents.send("mini-state", estado);
+});
+ipcMain.on("mini-cmd", (e, orden) => {
+  if (orden === "abrir") {
+    cerrarMini();
+    if (win && !win.isDestroyed()) { win.restore(); win.show(); win.focus(); }
+    return;
+  }
+  if (win && !win.isDestroyed()) win.webContents.send("mini-cmd", orden);
+});
+
 ipcMain.handle("update-check", async () => {
   const n = await mirarVersion();
   return { ok: true, novedad: n, version: app.getVersion() };
@@ -879,7 +941,11 @@ ipcMain.handle("karaoke-cancel", () => {
 });
 ipcMain.handle("win", (e, action) => {
   if (!win) return false;
-  if (action === "min") win.minimize();
+  if (action === "min") {
+    win.minimize();
+    // en algunos entornos el aviso de minimizado no llega: se comprueba a mano
+    setTimeout(() => { if (win && !win.isDestroyed() && win.isMinimized()) abrirMini(); }, 150);
+  }
   else if (action === "max") win.isMaximized() ? win.unmaximize() : win.maximize();
   else if (action === "close") win.close();
   return win.isMaximized();

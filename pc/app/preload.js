@@ -30,5 +30,12 @@ contextBridge.exposeInMainWorld("dmg", {
   updateCheck: () => ipcRenderer.invoke("update-check"),
   updateGet: () => ipcRenderer.invoke("update-get"),
   onUpdate: cb => ipcRenderer.on("update-found", (e, n) => cb(n)),
-  onUpdateProgress: cb => ipcRenderer.on("update-progress", (e, f) => cb(f))
+  onUpdateProgress: cb => ipcRenderer.on("update-progress", (e, f) => cb(f)),
+  // mini reproductor
+  miniAbrir: () => ipcRenderer.invoke("mini-abrir"),
+  miniState: s => ipcRenderer.send("mini-state", s),
+  miniCmd: c => ipcRenderer.send("mini-cmd", c),
+  onMiniState: cb => ipcRenderer.on("mini-state", (e, s) => cb(s)),
+  onMiniCmd: cb => ipcRenderer.on("mini-cmd", (e, c) => cb(c)),
+  onMiniOpen: cb => ipcRenderer.on("mini-open", (e, on) => cb(on))
 });

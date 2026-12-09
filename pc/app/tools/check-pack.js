@@ -48,7 +48,7 @@ function main() {
     }
   }
   // y lo que la interfaz necesita sí o sí
-  for (const must of ["renderer/index.html", "renderer/karaoke.worker.js",
+  for (const must of ["renderer/index.html", "renderer/mini.html", "renderer/karaoke.worker.js",
                       "renderer/karaoke-dsp.js", "renderer/ort/ort.wasm.min.js",
                       "renderer/ort/ort-wasm-simd-threaded.wasm", "vendor/youtubei.cjs", "vendor/bgpo.js"]) {
     if (!dentro.has(must)) fallan.push(must + " — hace falta para la interfaz");
