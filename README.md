@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <b>Diego García</b> · versión 9.9.1 ·
+  <b>Diego García</b> · versión 9.15 ·
   <a href="#donaciones">Donar por Nequi</a>
 </p>
 
@@ -43,24 +43,30 @@
   gamer, fiesta, carretera) y por género (clásicos del rock, pop, techno, reggaetón, salsa,
   vallenato…), más «lo nuevo». Si le dices tu edad, te arma además la música de tus años. Cada
   lista es una búsqueda en YouTube Music, así que nunca se queda vieja.
+- **Cinco aspectos del reproductor**: vidrio, disco, vinilo, cinta y mínimo, cada uno con el
+  ecualizador de DMG dibujado dentro. Se cambian en Ajustes.
 - **Temas y colores**: eliges uno o varios colores y tiñen toda la interfaz.
 - **Modo fiesta**, temporizador de descanso, mezcla entre canciones y perfiles de audífonos.
 
 ## Descargar
 
-**[Descargar DMG Sound 9.9.1 (APK, 37 MB)](descargas/DMG-Sound-9.9.1.apk?raw=1)**
+**[Descargar DMG Sound 9.15 (APK, 36 MB)](descargas/DMG-Sound-9.15.apk?raw=1)**
 
 Es un APK para instalar fuera de Play Store: al abrirlo, Android pedirá permiso para instalar apps
-de esa fuente. Necesita Android 8 o más nuevo. El modelo del karaoke (unos 60 MB) se descarga solo
+de esa fuente. Necesita Android 7 o más nuevo. El modelo del karaoke (unos 60 MB) se descarga solo
 la primera vez que lo usas.
+
+Desde la 9.15 la app avisa sola cuando hay una versión nueva, la baja y abre el instalador, así que
+este enlace solo hace falta la primera vez.
 
 ## En el PC
 
-**[Descargar DMG Sound PC 1.3.0 para Windows (instalador, 78 MB)](descargas/DMG-Sound-PC-1.3.0-instalador.exe?raw=1)**
+**[Descargar DMG Sound PC 1.5.0 para Windows (instalador, 80 MB)](descargas/DMG-Sound-PC-1.5.0-instalador.exe?raw=1)**
 
-App de escritorio con ventana propia, la misma interfaz de vidrio, los tres modos de sonido y
-**YouTube Music** dentro. Se instala solo para tu usuario, sin permisos de administrador; Windows
-mostrará «editor desconocido» porque no está firmado.
+App de escritorio con ventana propia, la misma interfaz de vidrio, los tres modos de sonido,
+**YouTube Music**, karaoke con letra sincronizada y cinco aspectos del reproductor. Se instala solo
+para tu usuario, sin permisos de administrador; Windows mostrará «editor desconocido» porque no está
+firmado. También avisa sola de las versiones nuevas y las descarga.
 
 Si prefieres no instalar nada, [`pc/DMG-Sound-PC.html`](pc/DMG-Sound-PC.html) es un solo archivo que
 se abre en Chrome y reproduce la música del equipo (sin YouTube Music). Todo en
