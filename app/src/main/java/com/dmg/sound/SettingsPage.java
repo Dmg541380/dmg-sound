@@ -337,6 +337,47 @@ final class SettingsPage extends ScrollView {
         apScroll.addView(apRow);
         ap.addView(apScroll, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 6));
+
+        // ---- Forma de la carátula: redonda o cuadrada
+        ap.addView(Ui.text(host, "Carátulas", 15, Ui.WHITE, true),
+                Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 0));
+        final LinearLayout csRow = new LinearLayout(host);
+        csRow.setOrientation(LinearLayout.HORIZONTAL);
+        final int[] csSel = { CoverShape.current(host) };
+        for (int i = 0; i < CoverShape.NAMES.length; i++) {
+            final int idx = i;
+            LinearLayout tile = new LinearLayout(host);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(10), Ui.dp(8));
+            TextView cara = Ui.text(host, CoverShape.GLYPHS[i], 26, Ui.WHITE, false);
+            cara.setGravity(Gravity.CENTER);
+            cara.setBackground(Ui.glass(14, Ui.fill(), Ui.stroke()));
+            tile.addView(cara, new LinearLayout.LayoutParams(Ui.dp(84), Ui.dp(54)));
+            TextView nm = Ui.text(host, CoverShape.NAMES[i], 12, Ui.WHITE, false);
+            nm.setGravity(Gravity.CENTER);
+            tile.addView(nm, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 4, 0, 0));
+            TextView nt = Ui.text(host, CoverShape.NOTES[i], 10, Ui.MUTED, false);
+            nt.setGravity(Gravity.CENTER);
+            nt.setMaxWidth(Ui.dp(100));
+            tile.addView(nt);
+            tile.setOnClickListener(v -> {
+                CoverShape.select(host, idx);
+                csSel[0] = idx;
+                for (int k = 0; k < csRow.getChildCount(); k++) {
+                    csRow.getChildAt(k).setBackground(k == idx
+                            ? new GlowDrawable(Ui.dp(14), Ui.dp(4), true, Theme.accent()) : null);
+                }
+            });
+            tile.setBackground(i == csSel[0]
+                    ? new GlowDrawable(Ui.dp(14), Ui.dp(4), true, Theme.accent()) : null);
+            csRow.addView(tile, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 8, 0));
+        }
+        ap.addView(csRow, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 6, 0, 6));
         root.addView(ap, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
 

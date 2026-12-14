@@ -236,36 +236,8 @@ final class NowPlayingPage extends LinearLayout {
         artist = Ui.oneLine(host, "", 15, 0x99FFFFFF, false);
         left.addView(artist, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 2, 4, 0, 0));
 
-        // píldora de volumen (volumen de música del teléfono)
-        audio = (android.media.AudioManager) host.getSystemService(Context.AUDIO_SERVICE);
-        volPill = new GlassDial(host, "Volumen", 100);
-        volPill.setListener((v, done) -> {
-            if (audio == null) return;
-            try {
-                int max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-                audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(v / 100f * max), 0);
-            } catch (Throwable ignored) {
-                // algunos modos (No molestar, llamada) no dejan cambiarlo: la píldora se resincroniza sola
-            }
-        });
-        // mando de sonido: PURE / HI-FI / POWER (el mismo cambio de modo que en Sonido)
-        sndPill = new GlassDial(host, "Sonido", new String[]{"PURE", "HI-FI", "POWER"});
-        sndPill.setListener((v, done) -> {
-            if (!done || v == HifiSettings.currentMode()) return;
-            HifiSettings.setMode(v);
-            paintChip();
-            showStatus(v == HifiSettings.PURE ? "PURE: señal original, sin procesar"
-                    : (v == HifiSettings.HIFI ? "HI-FI: fiel y limpio" : "POWER: graves y presencia DMG"));
-        });
-        dials = new LinearLayout(host);
-        dials.setOrientation(HORIZONTAL);
-        dials.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(100), Ui.dp(100));
-        dlp.rightMargin = Ui.dp(16);
-        dials.addView(volPill, dlp);
-        dials.addView(sndPill, new LinearLayout.LayoutParams(Ui.dp(100), Ui.dp(100)));
-        left.addView(dials, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
+        // Sin mandos de Volumen ni Sonido: el volumen va con los botones del teléfono y el
+        // modo (PURE / HI-FI / POWER) está en la pestaña Sonido. Aquí manda la música.
 
         // grupo de controles unido: anterior · reproducir (blanco) · siguiente
         LinearLayout controls = new LinearLayout(host);
@@ -278,14 +250,14 @@ final class NowPlayingPage extends LinearLayout {
         panel.setClipChildren(false);
         body.setClipChildren(false);
         IconView prev = new IconView(host, Icons.PREV, Ui.WHITE);
-        prev.setScale(0.30f);
+        prev.setScale(0.28f);
         play = new PlayBeam(host);
         IconView next = new IconView(host, Icons.NEXT, Ui.WHITE);
-        next.setScale(0.30f);
-        controls.addView(prev, Ui.lp(Ui.dp(58), Ui.dp(58), 8, 0, 0, 0));
-        controls.addView(play, Ui.lp(Ui.dp(94), Ui.dp(94), 0, 0, 0, 0));
-        controls.addView(next, Ui.lp(Ui.dp(58), Ui.dp(58), 0, 0, 8, 0));
-        LayoutParams clp = new LayoutParams(Ui.dp(226), Ui.dp(100));
+        next.setScale(0.28f);
+        controls.addView(prev, Ui.lp(Ui.dp(56), Ui.dp(56), 10, 0, 0, 0));
+        controls.addView(play, Ui.lp(Ui.dp(112), Ui.dp(112), 0, 0, 0, 0));
+        controls.addView(next, Ui.lp(Ui.dp(56), Ui.dp(56), 0, 0, 10, 0));
+        LayoutParams clp = new LayoutParams(Ui.dp(248), Ui.dp(118));
         clp.gravity = Gravity.CENTER_HORIZONTAL;
         clp.topMargin = Ui.dp(14);
         left.addView(controls, clp);
@@ -334,11 +306,14 @@ final class NowPlayingPage extends LinearLayout {
         // Fila de herramientas: iconos sueltos, activos en blanco con un puntito
         LinearLayout tools = new LinearLayout(host);
         tools.setGravity(Gravity.CENTER);
+        // recogidos en una cápsula de vidrio, como la barra de abajo: más ordenado que sueltos
+        tools.setBackground(PlayerSkin.frost(22));
+        tools.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(4));
         shuffle = tool(tools, Icons.SHUFFLE);
         repeat = tool(tools, Icons.REPEAT);
         mic = tool(tools, Icons.MIC);
         download = new DownloadButton(host);
-        tools.addView(download, new LayoutParams(0, Ui.dp(42), 1f));
+        tools.addView(download, new LayoutParams(Ui.dp(37), Ui.dp(38)));
         mix = tool(tools, Icons.MIX);
         IconView partyBtn = tool(tools, Icons.PARTY);
         IconView queueBtn = tool(tools, Icons.QUEUE);
@@ -348,7 +323,10 @@ final class NowPlayingPage extends LinearLayout {
         karaokeTime.setGravity(Gravity.CENTER);
         karaokeTime.setVisibility(GONE);
         panel.addView(karaokeTime, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 0));
-        panel.addView(tools, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
+        LayoutParams tlp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0);
+        tlp.gravity = Gravity.CENTER_HORIZONTAL;
+        panel.addView(tools, tlp);
 
         shuffle.setOnClickListener(v -> {
             Player p = host.client.player();
@@ -397,24 +375,11 @@ final class NowPlayingPage extends LinearLayout {
     }
 
     private TextView karaokeTime;
-    private android.media.AudioManager audio;
-    private LinearLayout dials;
-    private GlassDial volPill;
-    private GlassDial sndPill;
-    /** Refleja el volumen del teléfono (también si se cambia con los botones físicos). */
-    private void syncPills() {
-        if (audio != null && volPill != null) {
-            int max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-            int cur = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
-            volPill.setValue(max > 0 ? Math.round(cur * 100f / max) : 0);
-        }
-        if (sndPill != null) sndPill.setValue(HifiSettings.currentMode());
-    }
 
     private IconView tool(LinearLayout row, int icon) {
         IconView v = new IconView(host, icon, Ui.MUTED);
-        v.setScale(0.5f);
-        row.addView(v, new LayoutParams(0, Ui.dp(42), 1f));
+        v.setScale(0.46f);
+        row.addView(v, new LayoutParams(Ui.dp(37), Ui.dp(38)));
         return v;
     }
 
@@ -442,7 +407,6 @@ final class NowPlayingPage extends LinearLayout {
         // con la letra en pantalla manda el texto: letra grande, sin los mandos
         lyricsView.setTextSize(full ? 40 : 32);
         lyricsView.setInsets(Ui.dp(44), Ui.dp(52));
-        if (dials != null) dials.setVisibility(on ? GONE : VISIBLE);
         if (!on) {
             // Al salir del karaoke la voz vuelve a sonar normal
             SoundSettings.setVocalCut(0f);
@@ -724,13 +688,12 @@ final class NowPlayingPage extends LinearLayout {
         dmgChip.setText(system ? "Sonido: sistema" : (on ? "DMG Sound" : "DMG Sound apagado"));
         dmgChip.setBackground(PlayerSkin.frost(20));
         dmgChip.setTextColor(on ? Ui.WHITE : Ui.MUTED);
-        if (sndPill != null) sndPill.setValue(HifiSettings.currentMode());
     }
 
     private void updateProgress(Player p) {
         updateSleepUi();
         paintMix();
-        syncPills();
+
         // el anillo de tiempo lee la posición del reproductor él mismo; en pausa se repinta aquí
         if (!userSeeking && !p.isPlaying()) art.invalidate();
         if (karaokeTime != null) {

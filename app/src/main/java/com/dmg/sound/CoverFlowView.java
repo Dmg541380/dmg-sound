@@ -129,7 +129,9 @@ final class CoverFlowView extends View {
     // ------------------------------------------------------------ geometría
 
     private float cardW() {
-        if (orbs()) return Math.min(getHeight() * 0.70f, getWidth() * 0.54f);
+        // redonda: 0.72 del ancho, que el anillo y su halo tienen que caber.
+        // cuadrada: sin anillo alrededor, así que puede ser bastante más grande.
+        if (orbs()) return Math.min(getHeight() * 0.78f, getWidth() * (cuadrada() ? 0.88f : 0.72f));
         return Math.min(getHeight() * 0.96f, getWidth() * 0.72f);
     }
 
@@ -155,6 +157,8 @@ final class CoverFlowView extends View {
         float shift = ad <= 1f ? ad * 0.80f : 0.80f + (ad - 1f) * 0.42f;
         float scale = 1f - 0.30f * Math.min(ad, 1.6f);
         float alpha = Math.max(0f, 1f - 0.30f * Math.min(ad, 3f));
+        if (i != Math.round(pos)) alpha *= movimiento();     // quieto: solo la que suena
+        if (alpha <= 0.02f) return;
         float cx = getWidth() / 2f + sign * shift * w;
         float cy = orbCy();
         float rad = w / 2f * scale;
@@ -162,7 +166,8 @@ final class CoverFlowView extends View {
         String thumb = item.mediaMetadata.artworkUri == null ? "" : item.mediaMetadata.artworkUri.toString();
         Bitmap bmp = ImageLoader.cached(thumb);
         if (bmp == null && !thumb.isEmpty() && requested.add(thumb)) ImageLoader.prefetch(thumb, this::invalidate);
-        Orb.drawOrb(canvas, bmp, cx, cy, rad, (int) (alpha * 255), artPaint, orbGlass, shaderM, orbRect);
+        if (cuadrada()) drawCuadro(canvas, bmp, cx, cy, rad, (int) (alpha * 255));
+        else Orb.drawOrb(canvas, bmp, cx, cy, rad, (int) (alpha * 255), artPaint, orbGlass, shaderM, orbRect);
         // en las vecinas, el nombre dentro de la esfera (como las etiquetas de la referencia)
         if (ad > 0.5f) {
             CharSequence t = item.mediaMetadata.title;
@@ -176,6 +181,54 @@ final class CoverFlowView extends View {
                 canvas.drawText(s, cx, cy + rad * 0.62f, orbLabel);
             }
         }
+    }
+
+    /** La misma carátula, pero en cuadro de esquinas suaves: halo del color de la portada,
+     *  la imagen recortada y un canto de luz. */
+    private void drawCuadro(Canvas c, Bitmap bmp, float cx, float cy, float rad, int alpha) {
+        float r = rad * 0.16f;
+        int rim = Orb.rim(bmp);
+
+        // halo del color de la portada
+        orbGlass.setStyle(Paint.Style.FILL);
+        orbGlass.setShader(new android.graphics.RadialGradient(cx, cy + rad * 0.1f, rad * 1.6f,
+                new int[]{Ui.withAlpha(rim, alpha * 0x4D / 255), Ui.withAlpha(rim, alpha * 0x14 / 255), 0},
+                new float[]{0.52f, 0.8f, 1f}, Shader.TileMode.CLAMP));
+        orbRect.set(cx - rad * 1.6f, cy - rad * 1.6f, cx + rad * 1.6f, cy + rad * 1.6f);
+        c.drawRoundRect(orbRect, rad * 0.5f, rad * 0.5f, orbGlass);
+        orbGlass.setShader(null);
+
+        orbRect.set(cx - rad, cy - rad, cx + rad, cy + rad);
+        if (bmp != null && !bmp.isRecycled()) {
+            BitmapShader sh = new BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            float side = rad * 2f;
+            float sc = Math.max(side / bmp.getWidth(), side / bmp.getHeight());
+            shaderM.reset();
+            shaderM.postScale(sc, sc);
+            shaderM.postTranslate(cx - bmp.getWidth() * sc / 2f, cy - bmp.getHeight() * sc / 2f);
+            sh.setLocalMatrix(shaderM);
+            artPaint.setShader(sh);
+            artPaint.setAlpha(alpha);
+            c.drawRoundRect(orbRect, r, r, artPaint);
+            artPaint.setShader(null);
+        } else {
+            orbGlass.setShader(new LinearGradient(0, cy - rad, 0, cy + rad,
+                    Ui.withAlpha(0xFFFFFFFF, alpha * 0x33 / 255),
+                    Ui.withAlpha(0xFFFFFFFF, alpha * 0x0D / 255), Shader.TileMode.CLAMP));
+            c.drawRoundRect(orbRect, r, r, orbGlass);
+            orbGlass.setShader(null);
+        }
+
+        // brillo de arriba y canto de luz
+        orbGlass.setShader(new LinearGradient(0, cy - rad, 0, cy + rad * 0.2f,
+                Ui.withAlpha(0xFFFFFFFF, alpha * 0x2E / 255), 0, Shader.TileMode.CLAMP));
+        c.drawRoundRect(orbRect, r, r, orbGlass);
+        orbGlass.setShader(null);
+        orbGlass.setStyle(Paint.Style.STROKE);
+        orbGlass.setStrokeWidth(Ui.dp(1.2f));
+        orbGlass.setColor(Ui.withAlpha(0xFFFFFFFF, alpha * 0x59 / 255));
+        c.drawRoundRect(orbRect, r, r, orbGlass);
+        orbGlass.setStyle(Paint.Style.FILL);
     }
 
     // ------------------------------------------------------------ anillo de tiempo (v9.6)
@@ -211,6 +264,28 @@ final class CoverFlowView extends View {
 
     private float orbCy() {
         return getHeight() / 2f - Ui.dp(12);
+    }
+
+    private int formaCache = -1;
+    private int formaVer = -1;
+
+    /** ¿Las carátulas van cuadradas? (Ajustes › Carátulas) */
+    private boolean cuadrada() {
+        if (formaVer != CoverShape.version) {
+            formaVer = CoverShape.version;
+            formaCache = CoverShape.current(getContext());
+        }
+        return formaCache == CoverShape.CUADRADA;
+    }
+
+    /** Altura de la línea de tiempo cuando la carátula es cuadrada. */
+    private float barraY(float w) {
+        return orbCy() + w / 2f + Ui.dp(26);
+    }
+
+    /** 0 cuando el carrusel está quieto, 1 mientras se mueve: las vecinas solo salen al deslizar. */
+    private float movimiento() {
+        return Math.min(1f, Math.abs(pos - Math.round(pos)) * 3f);
     }
 
     private void scheduleFrame() {
@@ -306,20 +381,29 @@ final class CoverFlowView extends View {
         float rr = ringR(w);
         long posMs = ringSeeking ? ringTarget : player.getCurrentPosition();
         float frac = dur > 0 ? Math.max(0f, Math.min(1f, posMs / (float) dur)) : 0f;
-        // pista y recorrido
+        // redonda: anillo alrededor. cuadrada: línea debajo
+        final boolean cuad = cuadrada();
+        final float izq = cx - w / 2f, der = cx + w / 2f, lineaY = barraY(w);
         ringP.setStyle(Paint.Style.STROKE);
         ringP.setStrokeCap(Paint.Cap.ROUND);
-        ringP.setStrokeWidth(Ui.dp(2));
+        ringP.setStrokeWidth(Ui.dp(cuad ? 3 : 2));
         ringP.setShader(null);
         ringP.setColor(Ui.withAlpha(0xFFFFFFFF, (int) (0x40 * ra)));
-        c.drawCircle(cx, cy, rr, ringP);
+        if (cuad) c.drawLine(izq, lineaY, der, lineaY, ringP);
+        else c.drawCircle(cx, cy, rr, ringP);
         if (frac > 0f) {
-            orbRect.set(cx - rr, cy - rr, cx + rr, cy + rr);
             // lo escuchado, en blanco, y encima los colores del tema (Ajustes › Color)
             ringP.setColor(Ui.withAlpha(0xFFFFFFFF, (int) (0xF2 * ra)));
-            c.drawArc(orbRect, -90f, 360f * frac, false, ringP);
-            ringP.setShader(Tint.sweep(cx, cy, (int) (0xCC * ra), -90f));
-            c.drawArc(orbRect, -90f, 360f * frac, false, ringP);
+            if (cuad) {
+                c.drawLine(izq, lineaY, izq + w * frac, lineaY, ringP);
+                ringP.setShader(Tint.sweep(cx, lineaY, (int) (0xCC * ra), -90f));
+                c.drawLine(izq, lineaY, izq + w * frac, lineaY, ringP);
+            } else {
+                orbRect.set(cx - rr, cy - rr, cx + rr, cy + rr);
+                c.drawArc(orbRect, -90f, 360f * frac, false, ringP);
+                ringP.setShader(Tint.sweep(cx, cy, (int) (0xCC * ra), -90f));
+                c.drawArc(orbRect, -90f, 360f * frac, false, ringP);
+            }
             ringP.setShader(null);
         }
         // tono del brillo: el de la portada que suena
@@ -335,8 +419,8 @@ final class CoverFlowView extends View {
             haloP.setShader(haloShader);
         }
         double a = Math.toRadians(-90 + 360 * frac);
-        float bx = cx + (float) Math.cos(a) * rr;
-        float by = cy + (float) Math.sin(a) * rr;
+        float bx = cuad ? izq + w * frac : cx + (float) Math.cos(a) * rr;
+        float by = cuad ? lineaY : cy + (float) Math.sin(a) * rr;
         float e = energy;
         float hr = Ui.dp(12) + Ui.dp(18) * e + (ringSeeking ? Ui.dp(8) : 0);
         haloM.setScale(hr / Ui.dp(36), hr / Ui.dp(36));
@@ -355,11 +439,17 @@ final class CoverFlowView extends View {
         timeP.setFontFeatureSettings("tnum");
         timeP.setColor(Ui.withAlpha(0xFFFFFFFF, (int) (0xD9 * ra)));
         timeP.setShadowLayer(Ui.dp(3), 0, Ui.dp(1), 0x80000000);
-        c.drawText(SeekMath.fmt(posMs) + "  ·  " + SeekMath.fmt(dur), cx, cy + rr + Ui.dp(24), timeP);
+        c.drawText(SeekMath.fmt(posMs) + "  ·  " + SeekMath.fmt(dur), cx,
+                cuad ? lineaY + Ui.dp(24) : cy + rr + Ui.dp(24), timeP);
         // al buscar: destino en grande dentro de la esfera
         if (ringSeeking) {
             coreP.setColor(0x8C000000);
-            c.drawCircle(cx, cy, w / 2f, coreP);
+            if (cuad) {
+                orbRect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f);
+                c.drawRoundRect(orbRect, w * 0.08f, w * 0.08f, coreP);
+            } else {
+                c.drawCircle(cx, cy, w / 2f, coreP);
+            }
             bigP.setTextAlign(Paint.Align.CENTER);
             bigP.setColor(0xFFFFFFFF);
             bigP.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
@@ -377,6 +467,12 @@ final class CoverFlowView extends View {
         int cur = player.getCurrentMediaItemIndex();
         if (cur < 0 || Math.abs(pos - cur) > 0.2f) return false;
         float w = cardW();
+        if (cuadrada()) {
+            float ly = barraY(w);
+            float mitad = getWidth() / 2f;
+            return Math.abs(y - ly) < Ui.dp(26)
+                    && x > mitad - w / 2f - Ui.dp(22) && x < mitad + w / 2f + Ui.dp(22);
+        }
         float dx = x - ringCx(w, cur);
         float dy = y - orbCy();
         float d = (float) Math.sqrt(dx * dx + dy * dy);
@@ -386,6 +482,11 @@ final class CoverFlowView extends View {
 
     /** Fracción 0..1 según el ángulo del dedo (arriba = 0, en el sentido del reloj), sin dar la vuelta. */
     private float fracAt(float x, float y) {
+        if (cuadrada()) {
+            float w = cardW();
+            float izq = getWidth() / 2f - w / 2f;
+            return Math.max(0f, Math.min(1f, (x - izq) / Math.max(1f, w)));
+        }
         int cur = player == null ? 0 : Math.max(0, player.getCurrentMediaItemIndex());
         float dx = x - ringCx(cardW(), cur);
         float dy = y - orbCy();
