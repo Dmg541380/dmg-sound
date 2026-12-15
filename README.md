@@ -54,15 +54,14 @@
 
 ## Descargar
 
-**[Descargar DMG Sound 9.15 (APK, 36 MB)](descargas/DMG-Sound-9.15.apk?raw=1)**
+**[Descargar DMG Sound 9.16 (APK, 36 MB)](descargas/DMG-Sound-9.16.apk?raw=1)**
 
 Es un APK para instalar fuera de Play Store: al abrirlo, Android pedirá permiso para instalar apps
 de esa fuente. Necesita Android 7 o más nuevo. El modelo del karaoke (unos 60 MB) se descarga solo
 la primera vez que lo usas.
 
 Desde la 9.15 la app avisa sola cuando hay una versión nueva, la baja y abre el instalador, así que
-este enlace solo hace falta la primera vez. La **9.16** (pantalla «Suena» nueva, con la carátula
-grande y la forma a elegir) ya está en el código; su APK se publica aquí en cuanto esté compilado.
+este enlace solo hace falta la primera vez.
 
 ## En el PC
 

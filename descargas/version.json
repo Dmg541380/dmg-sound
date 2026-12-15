@@ -1,10 +1,10 @@
 {
   "comoPublicar": "Sube el APK o el instalador a esta misma carpeta y cambia aqui el numero y el enlace. La app de Android compara versionCode; la de PC compara version. Si el campo apk o exe queda vacio, la app solo avisa y abre la pagina de descargas.",
   "android": {
-    "versionCode": 83,
-    "versionName": "9.15",
-    "apk": "https://github.com/Dmg541380/dmg-sound/raw/main/descargas/DMG-Sound-9.15.apk",
-    "notas": "Avisa de versiones nuevas y las instala. Letra grande, boton de reproducir mas grande y listas en esfera.",
+    "versionCode": 84,
+    "versionName": "9.16",
+    "apk": "https://github.com/Dmg541380/dmg-sound/raw/main/descargas/DMG-Sound-9.16.apk",
+    "notas": "Pantalla «Suena» nueva: carátula grande, redonda o cuadrada, sin los mandos de volumen y sonido, botón de reproducir mayor y los iconos recogidos en una cápsula.",
     "firma": "Android Debug (SHA-256 12d911689c493ae5…). Las versiones siguientes deben ir firmadas con la MISMA clave o Android rechaza la actualización."
   },
   "pc": {
