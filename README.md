@@ -8,9 +8,25 @@
 </p>
 
 <p align="center">
-  <b>Diego García</b> · versión 9.16 ·
+  <a href="#descargar"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDmg541380%2Fdmg-sound%2Fmain%2Fdescargas%2Fversion.json&query=%24.android.versionName&label=Android&logo=android&logoColor=white&color=3DDC84" alt="Versión de Android"></a>
+  <a href="#en-el-pc"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDmg541380%2Fdmg-sound%2Fmain%2Fdescargas%2Fversion.json&query=%24.pc.version&label=Windows&logo=windows&logoColor=white&color=0078D4" alt="Versión de Windows"></a>
+  <img src="https://img.shields.io/badge/Android-7%2B-555" alt="Necesita Android 7 o más nuevo">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-blue" alt="Licencia GPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="descargas/DMG-Sound-9.16.apk?raw=1"><b>⬇ Descargar para Android (APK)</b></a> ·
+  <a href="descargas/DMG-Sound-PC-1.6.0-instalador.exe?raw=1"><b>⬇ Descargar para Windows</b></a>
+</p>
+
+<p align="center">
+  <b>Diego García</b> · gratis y de código abierto ·
   <a href="#donaciones">Donar por Nequi</a>
 </p>
+
+<p align="center"><sub><b>English:</b> DMG Sound is a free, open-source music player for Android and Windows,
+with YouTube Music, its own real-time sound engine and AI karaoke with synced lyrics.
+Use the download links above; the app is in Spanish.</sub></p>
 
 <p align="center">
   <img src="docs/pantalla-1.jpg" alt="Reproductor con la carátula redonda y su anillo de tiempo" width="30%">
@@ -19,6 +35,8 @@
 </p>
 
 <p align="center"><sub>Maquetas del diseño, dibujadas con las medidas y los colores reales de la app.</sub></p>
+
+<p align="center">Si te gusta la app, dale una estrella (<b>Star</b>, arriba a la derecha): así GitHub se la muestra a más gente.</p>
 
 ---
 
@@ -67,6 +85,10 @@ este enlace solo hace falta la primera vez.
 
 **[Descargar DMG Sound PC 1.6.0 para Windows (instalador, 80 MB)](descargas/DMG-Sound-PC-1.6.0-instalador.exe?raw=1)**
 
+<p align="center">
+  <img src="docs/pc-1.jpg" alt="DMG Sound PC en Windows" width="80%">
+</p>
+
 App de escritorio con ventana propia, la misma interfaz de vidrio, los tres modos de sonido,
 **YouTube Music**, karaoke con letra sincronizada y cinco aspectos del reproductor. Al minimizarla
 sale un **mini reproductor** siempre visible, con la carátula, el anillo de tiempo y los mandos. Se
@@ -82,7 +104,7 @@ se abre en Chrome y reproduce la música del equipo (sin YouTube Music). Todo en
 Necesitas Android Studio (o Code on the Go) con el SDK de Android 34.
 
 ```bash
-git clone https://github.com/<usuario>/dmg-sound.git
+git clone https://github.com/Dmg541380/dmg-sound.git
 cd dmg-sound
 ./gradlew assembleDebug
 ```
