@@ -77,7 +77,10 @@ Capturas reales de la app en el teléfono.
 <p align="center">
   <img src="docs/captura-1.jpg" alt="Pantalla de bienvenida de DMG Sound: creado por Diego García" width="30%">
   <img src="docs/captura-2.jpg" alt="Reproductor de DMG Sound sonando una canción" width="30%">
-  <!-- más capturas: docs/captura-3.jpg, captura-4.jpg… -->
+  <img src="docs/captura-3.jpg" alt="Ruta de la señal y modo fiesta" width="30%">
+  <img src="docs/captura-4.jpg" alt="Medidores del audio y Sound Lab" width="30%">
+  <img src="docs/captura-5.jpg" alt="Ajustes: temas del reproductor y color de la app" width="30%">
+  <!-- más capturas: docs/captura-6.jpg… -->
 </p>
 
 ## Descargar
