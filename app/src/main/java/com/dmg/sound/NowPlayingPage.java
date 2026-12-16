@@ -28,6 +28,7 @@ final class NowPlayingPage extends LinearLayout {
 
     private final MainActivity host;
     private final Handler tick = new Handler(Looper.getMainLooper());
+    private final Runnable voiceListener = this::paintVoiceChip;
     private final TextView empty;
     private final FrameLayout stage;
     private final LinearLayout panel;
@@ -131,7 +132,7 @@ final class NowPlayingPage extends LinearLayout {
             AiKaraoke.sync(host, host.client.player());
             paintVoiceChip();
         });
-        AiKaraoke.addListener(this::paintVoiceChip);
+        AiKaraoke.addListener(voiceListener);
         // Voz guía: deja sonar un poco de la voz original para no perderte cantando
         guideChip = Ui.text(host, "", 13, Ui.WHITE, true);
         guideChip.setPadding(Ui.dp(14), Ui.dp(7), Ui.dp(14), Ui.dp(7));
@@ -577,12 +578,16 @@ final class NowPlayingPage extends LinearLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        AiKaraoke.addListener(voiceListener);
+        paintVoiceChip();
         tick.post(ticker);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         tick.removeCallbacks(ticker);
+        // Sin esto la lista estática de AiKaraoke retenía la pantalla y la actividad
+        AiKaraoke.removeListener(voiceListener);
         super.onDetachedFromWindow();
     }
 
