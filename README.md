@@ -70,6 +70,16 @@ Use the download links above; the app is in Spanish.</sub></p>
 - **Se actualiza sola**: al abrirla comprueba si hay una versión nueva, la baja con el gestor de
   descargas del teléfono y abre el instalador. También se puede buscar a mano desde Ajustes.
 
+## Capturas
+
+Capturas reales de la app en el teléfono.
+
+<p align="center">
+  <img src="docs/captura-1.jpg" alt="Pantalla de bienvenida de DMG Sound: creado por Diego García" width="30%">
+  <img src="docs/captura-2.jpg" alt="Reproductor de DMG Sound sonando una canción" width="30%">
+  <!-- más capturas: docs/captura-3.jpg, captura-4.jpg… -->
+</p>
+
 ## Descargar
 
 **[Descargar DMG Sound 9.16 (APK, 36 MB)](descargas/DMG-Sound-9.16.apk?raw=1)**
