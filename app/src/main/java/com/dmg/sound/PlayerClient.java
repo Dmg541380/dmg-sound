@@ -21,20 +21,46 @@ final class PlayerClient {
         void onReady(Player player);
     }
 
+    /** Intentos de conexión con el servicio antes de rendirse. */
+    private static final int MAX_INTENTOS = 5;
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Ready> waiting = new ArrayList<>();
     private ListenableFuture<MediaController> future;
     private MediaController controller;
+    private Context ctx;
+    private int intentos;
+    private boolean released;
 
     void connect(Context ctx) {
+        this.ctx = ctx;
+        released = false;
+        intentos = 0;
+        intentar();
+    }
+
+    /**
+     * Conecta con el servicio de reproducción. Si falla (el sistema tardó en arrancarlo, por
+     * ejemplo), lo vuelve a intentar con esperas crecientes en lugar de dejar la app muda.
+     */
+    private void intentar() {
+        if (released || ctx == null) return;
         SessionToken token = new SessionToken(ctx, new ComponentName(ctx, PlaybackService.class));
-        future = new MediaController.Builder(ctx, token).buildAsync();
-        future.addListener(() -> {
+        final ListenableFuture<MediaController> f = new MediaController.Builder(ctx, token).buildAsync();
+        future = f;
+        f.addListener(() -> {
+            if (released || future != f) return;
+            MediaController c;
             try {
-                controller = future.get();
+                c = f.get();
             } catch (Exception e) {
+                if (intentos++ < MAX_INTENTOS) {
+                    main.postDelayed(this::intentar, 500L << intentos);
+                }
                 return;
             }
+            controller = c;
+            intentos = 0;
             List<Ready> pending = new ArrayList<>(waiting);
             waiting.clear();
             for (Ready r : pending) r.onReady(controller);
@@ -52,8 +78,12 @@ final class PlayerClient {
     }
 
     void release() {
+        released = true;
+        main.removeCallbacksAndMessages(null);
         waiting.clear();
         if (future != null) MediaController.releaseFuture(future);
+        future = null;
         controller = null;
+        ctx = null;
     }
 }

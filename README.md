@@ -98,6 +98,20 @@ tardar varios minutos la primera vez. Si falla por tiempo de espera, repite la c
 - El modelo de karaoke (unos 60 MB) no está en el repositorio: la app lo descarga y verifica su
   SHA-256 la primera vez que lo usas.
 
+## Guarda copia de la clave de firma
+
+La app se firma con la clave de depuración del teléfono (`debug.keystore`). Android solo deja
+instalar una versión encima de otra si **las dos llevan la misma clave**, y esa clave no se puede
+volver a generar: si se pierde (cambio de teléfono, reinstalar Code on the Go, borrar sus datos),
+ninguna actualización se podrá instalar y habrá que desinstalar la app.
+
+1. Busca `debug.keystore` en el teléfono (en Code on the Go está dentro de los archivos de la
+   herramienta, normalmente en una carpeta `.android`).
+2. Cópialo a dos sitios fuera del teléfono, por ejemplo Google Drive y el PC.
+3. **No lo subas a GitHub**: quien lo tenga puede firmar apps como si fueran DMG Sound.
+
+Los pasos completos, y cómo usarla en el proyecto, están en [docs/firma.md](docs/firma.md).
+
 ## Estructura
 
 | Carpeta | Qué hay |
@@ -108,7 +122,7 @@ tardar varios minutos la primera vez. Si falla por tiempo de espera, repite la c
 | `tools/karaoke-f0`, `tools/karaoke-fgs`, `tools/karaoke-calidad` | Pruebas del karaoke y del servicio |
 | `tools/ui-test` | Pruebas de la barra de tiempo y las maquetas de la interfaz |
 | `pc` | La app de escritorio (Electron) y el reproductor de un solo archivo |
-| `descargas` | Los instaladores publicados y `version.json`, donde las apps miran si hay versión nueva |
+| `descargas` | `version.json`, donde las apps miran si hay versión nueva, y los instaladores de la 9.16 y la PC 1.6.0. Las versiones nuevas van en [Releases](https://github.com/Dmg541380/dmg-sound/releases) |
 | `docs` | Informes técnicos de cada versión y la guía de firma |
 
 ## Librerías y créditos
@@ -140,7 +154,7 @@ Gracias de corazón: cada aporte ayuda a seguir mejorando la app.
 
 ## Licencia
 
-MIT — ver [LICENSE](LICENSE).
-
-Ten en cuenta que la app enlaza con NewPipe Extractor, que es GPL-3.0: si distribuyes el **APK
-compilado**, ese binario queda sujeto a la GPL-3.0.
+- **App de Android**: GPL-3.0, ver [LICENSE](LICENSE). Usa NewPipe Extractor, que es GPL-3.0, y
+  esa licencia obliga a que la app que lo incluye también lo sea: el código sigue abierto y quien
+  reparta el APK tiene que dar también el código.
+- **App de PC** (`pc/`): MIT, ver [pc/LICENSE](pc/LICENSE). No usa NewPipe.
