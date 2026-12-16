@@ -163,14 +163,7 @@ Si la app te sirve y quieres apoyar el proyecto, puedes dejar una propina por **
 
 <img src="docs/nequi-qr.png" alt="Código QR de Nequi / Bre-B de Diego García" width="220">
 
-Escanea el QR desde **Nequi** o desde tu banco (**Bre-B**), o envía a la llave:
-
-| | |
-|---|---|
-| **Llave Bre-B** | `@nequidie8602` |
-| **Nequi** | `3003176025` |
-
-A nombre de Diego García.
+Escanea el QR desde **Nequi** o desde cualquier banco por **Bre-B**. Sale a nombre de Diego García.
 
 Gracias de corazón: cada aporte ayuda a seguir mejorando la app.
 
