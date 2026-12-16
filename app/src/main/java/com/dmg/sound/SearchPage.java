@@ -17,7 +17,6 @@ import android.widget.TextView;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Búsqueda en YouTube Music, con listas sugeridas mientras no se busca nada. */
 final class SearchPage extends LinearLayout {
@@ -26,7 +25,16 @@ final class SearchPage extends LinearLayout {
     private final EditText input;
     private final TextView status;
     private final LinearLayout results;
-    private final ExecutorService exec = Executors.newSingleThreadExecutor();
+    // Un solo hilo que se apaga solo tras 30 s sin trabajo (antes quedaba vivo para siempre)
+    private final ExecutorService exec = newWorker();
+
+    private static ExecutorService newWorker() {
+        java.util.concurrent.ThreadPoolExecutor ex = new java.util.concurrent.ThreadPoolExecutor(
+                1, 1, 30, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>());
+        ex.allowCoreThreadTimeOut(true);
+        return ex;
+    }
     private int ticket;
 
     SearchPage(MainActivity host) {

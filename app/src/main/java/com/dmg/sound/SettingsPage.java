@@ -507,7 +507,7 @@ final class SettingsPage extends ScrollView {
         TextView name = Ui.text(host, "DMG Sound", 22, Ui.WHITE, true);
         name.setGravity(Gravity.CENTER);
         about.addView(name);
-        TextView by = Ui.text(host, "Desarrollado por Diego García", 15, Theme.accent(), true);
+        TextView by = Ui.text(host, "by: Diego García", 15, Theme.accent(), true);
         by.setGravity(Gravity.CENTER);
         about.addView(by, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 4, 0, 0));

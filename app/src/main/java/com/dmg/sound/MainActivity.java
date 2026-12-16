@@ -323,7 +323,7 @@ public class MainActivity extends Activity {
         col.addView(tip, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 22, 0, 0));
 
-        final TextView by = Ui.text(this, "creado por: Diego García", 15, Ui.MUTED, true);
+        final TextView by = Ui.text(this, "by: Diego García", 15, Ui.MUTED, true);
         by.setLetterSpacing(0.08f);
         col.addView(by, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 0));
