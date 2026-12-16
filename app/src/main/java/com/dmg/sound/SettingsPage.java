@@ -515,18 +515,6 @@ final class SettingsPage extends ScrollView {
         thanks.setGravity(Gravity.CENTER);
         about.addView(thanks, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 6, 0, 0));
-        TextView phone = Ui.text(host, "Contacto: 3003176025", 14, Ui.WHITE, true);
-        phone.setGravity(Gravity.CENTER);
-        phone.setOnClickListener(v -> {
-            try {
-                host.startActivity(new android.content.Intent(android.content.Intent.ACTION_DIAL,
-                        android.net.Uri.parse("tel:3003176025")));
-            } catch (Exception ignored) {
-                // sin app de teléfono
-            }
-        });
-        about.addView(phone, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 6, 0, 0));
         // Donaciones: Nequi del autor
         TextView donate = Ui.text(host, "Donar por Nequi", 15, Ui.WHITE, true);
         donate.setGravity(Gravity.CENTER);
@@ -576,12 +564,7 @@ final class SettingsPage extends ScrollView {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
     }
 
-    /** Nequi del autor para las propinas (también está en el README del proyecto). */
-    static final String NEQUI = "3003176025";
-    /** Llave Bre-B: sirve para enviar desde cualquier banco, no solo desde Nequi. */
-    static final String LLAVE = "@nequidie8602";
-
-    /** Ventana para donar: el QR con el número, el número en grande y un botón para copiarlo. */
+    /** Ventana para donar: solo el QR de Nequi / Bre-B (sin número ni llave a la vista). */
     private void showDonate() {
         LinearLayout col = new LinearLayout(host);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -597,25 +580,9 @@ final class SettingsPage extends ScrollView {
         LinearLayout.LayoutParams qp = Ui.lp(Ui.dp(190), Ui.dp(190), 0, 6, 0, 8);
         qp.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(qr, qp);
-        TextView num = Ui.text(host, LLAVE, 24, Ui.WHITE, true);
-        num.setGravity(Gravity.CENTER);
-        col.addView(num, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0));
-        TextView tel = Ui.text(host, "Nequi · " + NEQUI, 14, Ui.MUTED, false);
-        tel.setGravity(Gravity.CENTER);
-        col.addView(tel, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2, 0, 8));
         final Dialog[] box = new Dialog[1];
-        col.addView(GlassDialog.item(host, "Copiar la llave", Theme.accent(), v -> copy("Llave Bre-B", LLAVE)));
-        col.addView(GlassDialog.item(host, "Copiar el número", Ui.WHITE, v -> copy("Nequi", NEQUI)));
         col.addView(GlassDialog.item(host, "Cerrar", Ui.MUTED, v -> box[0].dismiss()));
         box[0] = GlassDialog.show(host, col);
-    }
-
-    private void copy(String label, String text) {
-        ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(label, text));
-        Toast.makeText(host, label + " copiada: " + text, Toast.LENGTH_SHORT).show();
     }
 
     /** Actualiza el estado de batería y el diagnóstico (al volver de los ajustes del sistema). */
