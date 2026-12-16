@@ -1,5 +1,5 @@
 {
-  "comoPublicar": "Sube el APK o el instalador a esta misma carpeta y cambia aqui el numero y el enlace. La app de Android compara versionCode; la de PC compara version. Si el campo apk o exe queda vacio, la app solo avisa y abre la pagina de descargas.",
+  "comoPublicar": "Sube el APK o el instalador a una Release de GitHub (no a esta carpeta) y cambia aqui el numero y el enlace, con la forma https://github.com/Dmg541380/dmg-sound/releases/download/ETIQUETA/ARCHIVO. La app de Android compara versionCode; la de PC compara version. Si el campo apk o exe queda vacio, la app solo avisa y abre la pagina de descargas.",
   "android": {
     "versionCode": 84,
     "versionName": "9.16",

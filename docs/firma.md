@@ -57,7 +57,11 @@ keyPassword=TU_CONTRASENA
 
 1. Sube `versionCode` y `versionName` en `app/build.gradle`.
 2. Compila en Release.
-3. Sube el APK a `descargas/` y actualiza `descargas/version.json` (`versionCode`, `versionName`
-   y el enlace `apk`).
+3. En GitHub, abre **Releases → Draft a new release**, crea la etiqueta (por ejemplo `v9.17`),
+   arrastra el APK y pulsa **Publish release**. No lo subas a `descargas/`: cada APK guardado en
+   el código engorda el repositorio para siempre.
+4. Actualiza `descargas/version.json` (`versionCode`, `versionName` y el enlace `apk`). El enlace
+   queda así: `https://github.com/Dmg541380/dmg-sound/releases/download/v9.17/DMG-Sound-9.17.apk`.
+   Para el PC es igual con el `.exe` y el campo `exe`.
 
 Las apps miran ese archivo al arrancar y avisan solas.

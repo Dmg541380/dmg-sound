@@ -4,7 +4,9 @@ build/
 local.properties
 captures/
 *.apk
-!descargas/*.apk
+*.exe
+# Los instaladores nuevos van en las Releases de GitHub, no en el codigo.
+# (Los de la 9.16 y la PC 1.6.0 siguen en descargas/ para no romper sus enlaces.)
 *.aab
 *.jks
 *.keystore

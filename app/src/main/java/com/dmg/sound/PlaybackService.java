@@ -186,10 +186,16 @@ public final class PlaybackService extends MediaSessionService {
         }
         failCount++;
         if (failCount <= 2) {
+            final String esperado = id;
             handler.postDelayed(() -> {
-                if (player == null) return;
-                player.prepare();
-                player.play();
+                ExoPlayer q = player;
+                if (q == null) return;
+                // Si mientras tanto cambiaste de canción o ya se recuperó, no se toca nada
+                MediaItem ahora = q.getCurrentMediaItem();
+                if (ahora == null || !esperado.equals(ahora.mediaId)) return;
+                if (q.getPlaybackState() != Player.STATE_IDLE) return;
+                // prepare() respeta lo que quiere el usuario: si pausaste, se queda en pausa
+                q.prepare();
             }, 1_200L * failCount);
             return;
         }

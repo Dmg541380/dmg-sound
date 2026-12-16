@@ -492,6 +492,8 @@ async function sendYt(req, res, id) {
 }
 /** Carátulas de YouTube: se reenvían para que el lienzo pueda leer sus colores. */
 async function sendArt(req, res, url) {
+  // solo portadas de internet: nada de file:// ni otras rutas del equipo
+  if (!/^https?:\/\//i.test(url)) { res.writeHead(400); res.end(); return; }
   try {
     const r = await appFetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
     res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "image/jpeg" });
@@ -657,12 +659,45 @@ function karaokeClean() {
   } catch (e) {}
 }
 
+/* ------------------------- servidor local: quién entra --------------------
+   Solo la propia app puede usar el servidor. Antes respondía a cualquier
+   página web ("access-control-allow-origin: *") y /local entregaba cualquier
+   archivo del disco; ahora:
+   - se rechaza lo que no llegue a 127.0.0.1:<puerto> (evita el truco de
+     apuntar un dominio a 127.0.0.1),
+   - se rechaza lo que el navegador marque como enviado desde otro sitio,
+   - /local solo entrega canciones de la carpeta elegida y los archivos del
+     karaoke, nunca otros archivos del equipo.                               */
+const permitidos = new Set();            // canciones que salieron de la carpeta elegida
+
+function permitir(lista) {
+  for (const f of lista || []) if (f && f.path) permitidos.add(path.resolve(f.path));
+}
+function dentroDe(base, file) {
+  const rel = path.relative(base, file);
+  return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+function archivoPermitido(file) {
+  if (!file) return false;
+  const f = path.resolve(file);
+  return permitidos.has(f) || dentroDe(kDir(), f);
+}
+function peticionPropia(req) {
+  const host = String(req.headers.host || "").toLowerCase();
+  if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return false;
+  const sitio = req.headers["sec-fetch-site"];
+  if (sitio && sitio !== "same-origin" && sitio !== "none") return false;
+  const origen = req.headers.origin;
+  if (origen && origen !== `http://127.0.0.1:${port}` && origen !== `http://localhost:${port}`) return false;
+  return true;
+}
+
 function startServer() {
   return new Promise(resolve => {
     const srv = http.createServer((req, res) => {
+      if (!peticionPropia(req)) { res.writeHead(403); res.end(); return; }
       let u;
       try { u = new URL(req.url, "http://127.0.0.1"); } catch (e) { res.writeHead(400); res.end(); return; }
-      res.setHeader("access-control-allow-origin", "*");
       const p = u.pathname;
       // el karaoke usa varios hilos dentro del navegador, y para eso Chromium
       // exige que la página esté aislada del resto de la web
@@ -677,6 +712,7 @@ function startServer() {
       }
       if (p === "/local") {
         const f = Buffer.from(u.searchParams.get("p") || "", "base64").toString("utf8");
+        if (!archivoPermitido(f)) { res.writeHead(403); res.end(); return; }
         return sendLocal(req, res, f);
       }
       if (p === "/yt") return sendYt(req, res, u.searchParams.get("id") || "");
@@ -903,12 +939,14 @@ ipcMain.handle("pick-folder", async () => {
   if (r.canceled || !r.filePaths.length) return null;
   const out = [];
   await scan(r.filePaths[0], out, 0);
+  permitir(out);
   return { dir: r.filePaths[0], files: out };
 });
 ipcMain.handle("rescan", async (e, dir) => {
   if (!dir) return null;
   const out = [];
   await scan(dir, out, 0);
+  permitir(out);
   return { dir, files: out };
 });
 ipcMain.handle("yt-search", async (e, q) => {
