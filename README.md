@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="descargas/DMG-Sound-9.16.apk?raw=1"><b>⬇ Descargar para Android (APK)</b></a> ·
+  <a href="https://github.com/Dmg541380/dmg-sound/releases/download/V9.21/Dmg.sound.v9.21.apk"><b>⬇ Descargar para Android (APK)</b></a> ·
   <a href="descargas/DMG-Sound-PC-1.6.0-instalador.exe?raw=1"><b>⬇ Descargar para Windows</b></a>
 </p>
 
@@ -85,7 +85,7 @@ Capturas reales de la app en el teléfono.
 
 ## Descargar
 
-**[Descargar DMG Sound 9.16 (APK, 36 MB)](descargas/DMG-Sound-9.16.apk?raw=1)**
+**[Descargar DMG Sound 9.21 (APK, 36 MB)](https://github.com/Dmg541380/dmg-sound/releases/download/V9.21/Dmg.sound.v9.21.apk)**
 
 Es un APK para instalar fuera de Play Store: al abrirlo, Android pedirá permiso para instalar apps
 de esa fuente. Necesita Android 7 o más nuevo. El modelo del karaoke (unos 60 MB) se descarga solo
@@ -93,6 +93,10 @@ la primera vez que lo usas.
 
 Desde la 9.15 la app avisa sola cuando hay una versión nueva, la baja y abre el instalador, así que
 este enlace solo hace falta la primera vez.
+
+**Si YouTube bloquea tu conexión** («confirma que no eres un bot»), desde la 9.21 puedes iniciar
+sesión en Ajustes › Cuenta de YouTube: escribes tus datos en la página de Google y la app solo guarda
+la sesión, cifrada en tu teléfono. Si prefieres, usa una cuenta aparte.
 
 ## En el PC
 

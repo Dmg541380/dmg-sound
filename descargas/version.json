@@ -1,10 +1,10 @@
 {
   "comoPublicar": "Sube el APK o el instalador a una Release de GitHub (no a esta carpeta) y cambia aqui el numero y el enlace, con la forma https://github.com/Dmg541380/dmg-sound/releases/download/ETIQUETA/ARCHIVO. La app de Android compara versionCode; la de PC compara version. Si el campo apk o exe queda vacio, la app solo avisa y abre la pagina de descargas.",
   "android": {
-    "versionCode": 84,
-    "versionName": "9.16",
-    "apk": "https://github.com/Dmg541380/dmg-sound/raw/main/descargas/DMG-Sound-9.16.apk",
-    "notas": "Pantalla «Suena» nueva: carátula grande, redonda o cuadrada, sin los mandos de volumen y sonido, botón de reproducir mayor y los iconos recogidos en una cápsula.",
+    "versionCode": 89,
+    "versionName": "9.21",
+    "apk": "https://github.com/Dmg541380/dmg-sound/releases/download/V9.21/Dmg.sound.v9.21.apk",
+    "notas": "Suena aunque YouTube bloquee tu conexión: inicia sesión en Ajustes › Cuenta de YouTube. Buscar nuevo con tu foto, Escuchado hace poco, Tendencias y Canciones de la semana.",
     "firma": "Android Debug (SHA-256 12d911689c493ae5…). Las versiones siguientes deben ir firmadas con la MISMA clave o Android rechaza la actualización."
   },
   "pc": {
