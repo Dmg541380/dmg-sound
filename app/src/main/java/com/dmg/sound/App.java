@@ -26,6 +26,7 @@ public class App extends Application {
         Lyrics.init(this);
         Party.init(this);
         Resume.init(this);
+        YtAccount.init(this);
         // Perfil de audífonos por dispositivo: al conectar unos audífonos se carga su corrección
         try {
             android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);

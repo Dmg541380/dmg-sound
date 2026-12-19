@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private static final int MAX_QUEUE = 300;
 
     final PlayerClient client = new PlayerClient();
+    private SearchPage searchPage;
 
     private BackdropView backdrop;
     private RainbowTabBar tabs;
@@ -123,6 +124,7 @@ public class MainActivity extends Activity {
         FrameLayout content = new FrameLayout(this);
         contentFrame = content;
         SearchPage search = new SearchPage(this);
+        searchPage = search;
         library = new LibraryPage(this);
         now = new NowPlayingPage(this);
         sound = new SoundPage(this);
@@ -323,7 +325,7 @@ public class MainActivity extends Activity {
         col.addView(tip, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 22, 0, 0));
 
-        final TextView by = Ui.text(this, "creado por: Diego García", 15, Ui.MUTED, true);
+        final TextView by = Ui.text(this, "by: Diego García", 15, Ui.MUTED, true);
         by.setLetterSpacing(0.08f);
         col.addView(by, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 0));
@@ -494,6 +496,7 @@ public class MainActivity extends Activity {
         filesBtn.setColor(index == TAB_FILES ? Theme.accent() : Ui.MUTED);
         settingsBtn.setColor(index == TAB_SETTINGS ? Theme.accent() : Ui.MUTED);
         if (index == TAB_LIBRARY) library.refresh();
+        if (index == TAB_SEARCH && searchPage != null) searchPage.refreshHome();
         if (index == TAB_SOUND) sound.sync();
 
         // Detiene animaciones anteriores y deja todas las páginas en su estado base
@@ -592,9 +595,17 @@ public class MainActivity extends Activity {
     }
 
     /** Solo informa: la recuperación (reintentos, siguiente canción) la hace el servicio. */
+    private long blockedToastAt;
+
     private void handlePlayerError(PlaybackException error) {
-        String msg = error.getMessage() != null ? error.getMessage() : error.getErrorCodeName();
-        now.showStatus("Problema al reproducir: " + msg);
+        now.showStatus(YtErrors.shortMessage(error));
+        // la explicación completa, como mucho una vez por minuto
+        if (YtErrors.isBlocked(error)
+                && System.currentTimeMillis() - blockedToastAt > 60_000) {
+            blockedToastAt = System.currentTimeMillis();
+            android.widget.Toast.makeText(this, YtErrors.BLOCKED_HELP,
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     // ------------------------------------------------------------ permisos y resultados

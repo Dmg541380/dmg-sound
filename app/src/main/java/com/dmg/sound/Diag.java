@@ -94,6 +94,10 @@ final class Diag {
         for (Throwable x = t; x != null && depth < 6; x = x.getCause(), depth++) {
             sb.append("\n• ").append(x.getClass().getSimpleName());
             if (x.getMessage() != null) sb.append(": ").append(x.getMessage());
+            for (Throwable sup : x.getSuppressed()) {
+                sb.append("\n  + ").append(sup.getClass().getSimpleName());
+                if (sup.getMessage() != null) sb.append(": ").append(sup.getMessage());
+            }
         }
         prefs.edit().putString("error", sb.toString()).apply();
     }

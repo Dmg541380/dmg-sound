@@ -57,6 +57,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Iniciar sesión en YouTube (opcional): página de Google dentro de la app -->
+        <activity
+            android:name=".LoginActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
         <service
             android:name=".PlaybackService"
             android:exported="true"

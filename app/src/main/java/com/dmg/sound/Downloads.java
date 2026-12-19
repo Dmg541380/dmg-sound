@@ -207,7 +207,8 @@ final class Downloads {
         File part = new File(target.getPath() + ".part");
         long pos = 0;
         int rn = 0;
-        boolean useParam = true;
+        // los servidores alternos no entienden el parámetro «range»: van con la cabecera Range
+        boolean useParam = !YtProxy.isProxyUrl(url);
         long lastNotify = 0;
         try (OutputStream os = new FileOutputStream(part)) {
             while (total <= 0 || pos < total) {
@@ -280,7 +281,8 @@ final class Downloads {
     private static HttpURLConnection open(String url, long from, long to, int rn, boolean param)
             throws IOException {
         String full = url;
-        if (!full.contains("&rn=")) full += "&rn=" + rn;
+        boolean proxy = YtProxy.isProxyUrl(url);
+        if (!proxy && !full.contains("&rn=")) full += "&rn=" + rn;
         if (param) full += "&range=" + from + "-" + to;
         HttpURLConnection c = (HttpURLConnection) new URL(full).openConnection();
         c.setConnectTimeout(20_000);
@@ -289,6 +291,7 @@ final class Downloads {
             c.setRequestProperty(h.getKey(), h.getValue());
         }
         if (!param) c.setRequestProperty("Range", "bytes=" + from + "-" + to);
+        if (proxy || YtFallback.isTvUrl(url)) return c;   // GET normal con rango
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setFixedLengthStreamingMode(POST_BODY.length);

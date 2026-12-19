@@ -29,6 +29,8 @@ final class SettingsPage extends ScrollView {
     private final HueBar hueBar;
     private final View customDot;
     private TextView batteryStatus;
+    private TextView accountStatus;
+    private TextView accountButton;
     private TextView floatStatus;
     private TextView diagText;
     private LinearLayout diagBox;
@@ -44,6 +46,32 @@ final class SettingsPage extends ScrollView {
         addView(root);
 
         root.addView(Ui.text(host, "Ajustes", 32, Ui.WHITE, true));
+
+        // ---- Cuenta de YouTube (9.20): con sesión, YouTube no pide «confirma que no eres un bot»
+        LinearLayout acc = card();
+        acc.addView(Ui.text(host, "Cuenta de YouTube", 18, Ui.WHITE, true));
+        acc.addView(Ui.text(host, "Si YouTube bloquea tu conexión, con tu sesión iniciada las "
+                + "canciones vuelven a sonar", 13, Ui.MUTED, false));
+        accountStatus = Ui.text(host, "", 14, Ui.WHITE, true);
+        acc.addView(accountStatus, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 12, 0, 8));
+        accountButton = button("Iniciar sesión en YouTube", true, () -> {
+            if (YtAccount.signedIn()) {
+                YtAccount.signOut();
+                refreshStatus();
+            } else {
+                host.startActivity(new android.content.Intent(host, LoginActivity.class));
+            }
+        });
+        acc.addView(accountButton);
+        acc.addView(Ui.text(host, "Escribes tus datos en la página de Google; la app no ve tu "
+                        + "contraseña y guarda la sesión cifrada solo en este teléfono. Google podría "
+                        + "marcar una cuenta que use apps no oficiales: si prefieres, usa una cuenta "
+                        + "aparte.", 12, Ui.MUTED, false),
+                Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 0, 10, 0, 0));
+        root.addView(acc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 14, 0, 0));
 
         // ---- Temas del reproductor
         LinearLayout themes = card();
@@ -507,7 +535,7 @@ final class SettingsPage extends ScrollView {
         TextView name = Ui.text(host, "DMG Sound", 22, Ui.WHITE, true);
         name.setGravity(Gravity.CENTER);
         about.addView(name);
-        TextView by = Ui.text(host, "Desarrollado por Diego García", 15, Theme.accent(), true);
+        TextView by = Ui.text(host, "by: Diego García", 15, Theme.accent(), true);
         by.setGravity(Gravity.CENTER);
         about.addView(by, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 4, 0, 0));
@@ -592,6 +620,12 @@ final class SettingsPage extends ScrollView {
         floatStatus.setText(!canFloat ? "Falta el permiso «Mostrar sobre otras apps»"
                 : (floatOn ? "✓  Activado" : "Desactivado"));
         floatStatus.setTextColor(canFloat && floatOn ? 0xFF30D158 : 0xFFFF9F0A);
+        if (accountStatus != null) {
+            boolean in = YtAccount.signedIn();
+            accountStatus.setText(YtAccount.status());
+            accountStatus.setTextColor(in ? 0xFF30D158 : 0xFFFF9F0A);
+            accountButton.setText(in ? "Cerrar sesión" : "Iniciar sesión en YouTube");
+        }
         boolean ok = Battery.isUnrestricted(host);
         batteryStatus.setText(ok ? "✓  Sin restricciones: la música puede seguir en segundo plano"
                 : "Optimización activa: Android puede cerrar la música");

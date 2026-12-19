@@ -50,27 +50,58 @@ final class Orb {
 
     /** Convierte una ImageView de portada en esfera: recorte circular y capa de vidrio por encima. */
     static void apply(final ImageView v) {
+        apply(v, false);
+    }
+
+    /** Como {@link #apply(ImageView)}, pero en cuadro de esquinas suaves (pantalla Buscar). */
+    static void applySquare(final ImageView v) {
+        apply(v, true);
+    }
+
+    private static void apply(final ImageView v, final boolean square) {
         v.setClipToOutline(true);
         v.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                if (square) {
+                    // cuadro de esquinas suaves, como la carátula grande de «Suena»
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                            cornerFor(Math.min(view.getWidth(), view.getHeight())));
+                } else {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
             }
         });
-        v.setBackground(new Placeholder());
-        v.setForeground(new Overlay(v));
+        Placeholder ph = new Placeholder();
+        ph.square = square;
+        v.setBackground(ph);
+        v.setForeground(new Overlay(v, square));
     }
 
-    /** Fondo mientras carga la portada: esfera de vidrio vacía. */
+    /** Radio de las esquinas de una carátula cuadrada del tamaño dado (16 %, igual que «Suena»). */
+    static float cornerFor(float side) {
+        return side * 0.16f;
+    }
+
+    /** Fondo mientras carga la portada: esfera (o cuadro) de vidrio vacío. */
     private static final class Placeholder extends Drawable {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
 
         @Override
         public void draw(Canvas c) {
             Rect b = getBounds();
             p.setShader(new LinearGradient(0, b.top, 0, b.bottom, 0x33FFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP));
-            c.drawOval(new RectF(b), p);
+            r.set(b);
+            if (square) {
+                float k = cornerFor(Math.min(b.width(), b.height()));
+                c.drawRoundRect(r, k, k, p);
+            } else {
+                c.drawOval(r, p);
+            }
         }
+
+        boolean square;
 
         @Override
         public void setAlpha(int a) {
@@ -92,8 +123,11 @@ final class Orb {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
 
-        Overlay(ImageView v) {
+        private final boolean square;
+
+        Overlay(ImageView v, boolean square) {
             this.v = v;
+            this.square = square;
         }
 
         @Override
@@ -102,6 +136,10 @@ final class Orb {
             Drawable d = v.getDrawable();
             Bitmap bmp = d instanceof BitmapDrawable ? ((BitmapDrawable) d).getBitmap() : null;
             if (bmp == null) return;
+            if (square) {
+                drawGlassSquare(c, p, r, b, rim(bmp));
+                return;
+            }
             drawGlass(c, p, r, b.exactCenterX(), b.exactCenterY(), Math.min(b.width(), b.height()) / 2f, rim(bmp), 255);
         }
 
@@ -147,6 +185,27 @@ final class Orb {
         float in = rad * 0.06f;
         r.set(cx - rad + in, cy - rad + in, cx + rad - in, cy + rad - in);
         c.drawArc(r, 200f, 55f, false, p);
+        p.setStyle(Paint.Style.FILL);
+    }
+
+    /** Vidrio del cuadro: brillo arriba, borde del color de la portada y canto de luz fino. */
+    static void drawGlassSquare(Canvas c, Paint p, RectF r, Rect b, int rim) {
+        float k = cornerFor(Math.min(b.width(), b.height()));
+        r.set(b);
+        p.setStyle(Paint.Style.FILL);
+        p.setShader(new LinearGradient(0, b.top, 0, b.top + b.height() * 0.6f,
+                0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, k, k, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        float sw = Math.max(1f, Math.min(b.width(), b.height()) * 0.025f);
+        p.setStrokeWidth(sw);
+        p.setColor(Ui.withAlpha(rim, 0x8C));
+        r.inset(sw / 2f, sw / 2f);
+        c.drawRoundRect(r, k, k, p);
+        p.setStrokeWidth(Math.max(1f, sw * 0.5f));
+        p.setColor(0x59FFFFFF);
+        c.drawRoundRect(r, k, k, p);
         p.setStyle(Paint.Style.FILL);
     }
 

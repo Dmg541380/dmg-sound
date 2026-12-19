@@ -81,8 +81,72 @@ final class YtMusic {
         }
     }
 
-    /** Devuelve la URL directa del mejor audio (prefiere AAC/M4A). Bloquea. */
+    /**
+     * Devuelve la URL directa del mejor audio. Bloquea. Prueba en orden:
+     * 1) NewPipe (cliente visionOS), 2) como la app de YouTube de un televisor, 3) servidores
+     * alternos de Invidious/Piped, que piden el audio desde su propia conexión. Mientras YouTube
+     * tenga bloqueada la tuya, se salta directo a la 3.
+     */
     static String resolveAudioUrl(String videoId) throws Exception {
+        // 0) Con tu sesión de YouTube (Ajustes › Cuenta de YouTube), YouTube no pide la verificación
+        Exception cuenta = null;
+        if (YtAccount.signedIn()) {
+            try {
+                String url = YtFallback.resolveAudioUrl(videoId, true);
+                Diag.event("Audio con tu cuenta de YouTube");
+                return url;
+            } catch (Exception e) {
+                cuenta = e;
+                Diag.event("Con tu cuenta falló: " + e.getMessage());
+            }
+        }
+        try {
+            return resolveWithoutAccount(videoId);
+        } catch (Exception e) {
+            if (cuenta != null) e.addSuppressed(cuenta);
+            throw e;
+        }
+    }
+
+    private static String resolveWithoutAccount(String videoId) throws Exception {
+        Exception yt = null;
+        if (!YtErrors.blockedNow()) {
+            try {
+                return resolveWithNewPipe(videoId);
+            } catch (Exception e) {
+                yt = e;
+            }
+            if (!YtErrors.isBlocked(yt)) {
+                // NewPipe falló por otra cosa: la vía TV puede servir
+                try {
+                    String url = YtFallback.resolveAudioUrl(videoId);
+                    Diag.event("Audio por la vía TV");
+                    return url;
+                } catch (Exception tv) {
+                    yt.addSuppressed(tv);
+                }
+            }
+            if (YtErrors.isBlocked(yt)) {
+                YtErrors.markBlocked();
+                Diag.event("YouTube bloqueó tu conexión: se usan servidores alternos por 10 min");
+            }
+        }
+        try {
+            String url = YtProxy.resolveAudioUrl(videoId);
+            Diag.event("Audio por servidor alterno: " + new java.net.URL(url).getHost());
+            return url;
+        } catch (Exception px) {
+            Diag.event("Servidores alternos fallaron: " + px.getMessage());
+            if (yt == null) {
+                yt = new java.io.IOException("YouTube bloqueó tu conexión (Sign in to confirm "
+                        + "that you're not a bot) y los servidores alternos no respondieron");
+            }
+            yt.addSuppressed(px);
+            throw yt;
+        }
+    }
+
+    private static String resolveWithNewPipe(String videoId) throws Exception {
         StreamInfo info = StreamInfo.getInfo("https://www.youtube.com/watch?v=" + videoId);
         AudioStream best = null;
         long bestScore = Long.MIN_VALUE;

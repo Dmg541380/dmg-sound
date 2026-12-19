@@ -17,7 +17,6 @@ import android.widget.TextView;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Búsqueda en YouTube Music, con listas sugeridas mientras no se busca nada. */
 final class SearchPage extends LinearLayout {
@@ -26,8 +25,20 @@ final class SearchPage extends LinearLayout {
     private final EditText input;
     private final TextView status;
     private final LinearLayout results;
-    private final ExecutorService exec = Executors.newSingleThreadExecutor();
+    // Un solo hilo que se apaga solo tras 30 s sin trabajo (antes quedaba vivo para siempre)
+    private final ExecutorService exec = newWorker();
+
+    private static ExecutorService newWorker() {
+        java.util.concurrent.ThreadPoolExecutor ex = new java.util.concurrent.ThreadPoolExecutor(
+                1, 1, 30, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>());
+        ex.allowCoreThreadTimeOut(true);
+        return ex;
+    }
     private int ticket;
+    private final TextView greet;
+    private final ImageView avatar;
+    private String avatarUrl;
 
     SearchPage(MainActivity host) {
         super(host);
@@ -35,8 +46,32 @@ final class SearchPage extends LinearLayout {
         setOrientation(VERTICAL);
         setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), 0);
 
-        addView(Ui.text(host, "Buscar", 32, Ui.WHITE, true));
-        addView(Ui.text(host, "Todo YouTube Music, con tu sonido mejorado", 14, Ui.MUTED, false));
+        // 9.20: saludo arriba, como en el diseño que eligió Diego. 9.21: con la foto de la cuenta
+        LinearLayout hello = new LinearLayout(host);
+        hello.setOrientation(HORIZONTAL);
+        hello.setGravity(Gravity.CENTER_VERTICAL);
+        hello.setPadding(0, 0, Ui.dp(96), 0);   // a la derecha van los botones de Archivos y Ajustes
+        avatar = new ImageView(host);
+        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatar.setClipToOutline(true);
+        avatar.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
+        avatar.setBackground(Ui.glass(22, 0x26FFFFFF, Ui.stroke()));
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
+        al.setMargins(0, 0, Ui.dp(12), 0);
+        hello.addView(avatar, al);
+        LinearLayout words = new LinearLayout(host);
+        words.setOrientation(VERTICAL);
+        greet = Ui.oneLine(host, SearchHome.greeting(), 24, Ui.WHITE, true);
+        words.addView(greet);
+        words.addView(Ui.oneLine(host, "¿Qué quieres escuchar hoy?", 14, Ui.MUTED, false));
+        hello.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        addView(hello);
+        updateHello();
 
         input = new EditText(host);
         input.setHint("Canciones, artistas, álbumes");
@@ -74,11 +109,49 @@ final class SearchPage extends LinearLayout {
         showLists();
     }
 
-    /** Vuelve a las listas sugeridas (al entrar y al borrar la búsqueda). */
+    /** Saludo con el nombre y la foto de la cuenta de Google, si iniciaste sesión. */
+    private void updateHello() {
+        String nombre = YtAccount.firstName();
+        String g = SearchHome.greeting();
+        greet.setText(nombre == null ? g : g.substring(0, g.length() - 1) + ", " + nombre + "!");
+        String foto = YtAccount.photoUrl();
+        avatar.setVisibility(foto == null ? GONE : VISIBLE);
+        if (foto != null && !foto.equals(avatarUrl)) {
+            avatarUrl = foto;
+            ImageLoader.load(foto, avatar);
+        }
+    }
+
+    /** Al volver a Buscar: si no hay búsqueda escrita, el inicio se pone al día (recientes, lo que suena). */
+    void refreshHome() {
+        updateHello();
+        if (input.getText().toString().trim().isEmpty()) showLists();
+    }
+
+    /** Inicio de Buscar (al entrar y al borrar la búsqueda). */
     void showLists() {
-        ticket++;
+        final int mine = ++ticket;
         results.removeAllViews();
-        status.setText("Elige una lista o escribe lo que quieres escuchar.");
+        updateHello();
+        status.setText("");
+        status.setVisibility(GONE);
+
+        // Escuchado hace poco: tarjetas de dos columnas
+        List<Track> rec = LibraryStore.recents();
+        if (!rec.isEmpty()) {
+            results.addView(SearchHome.heading(host, "Escuchado hace poco", "Ver todo",
+                    () -> host.showTab(MainActivity.TAB_LIBRARY)));
+            results.addView(SearchHome.recentGrid(host, new java.util.ArrayList<>(rec)));
+        }
+
+        // Tendencias y Canciones de la semana (se buscan aparte)
+        LinearLayout trends = new LinearLayout(host);
+        trends.setOrientation(VERTICAL);
+        results.addView(trends);
+        SearchHome.loadTrends(host, trends, () -> mine == ticket, (q, name) -> {
+            input.setText(name);
+            search(q, name);
+        });
 
         int age = Mixes.age(host);
         section("Para ti", Mixes.forYou(host));
@@ -96,7 +169,7 @@ final class SearchPage extends LinearLayout {
     /** Un título y su fila de listas, que se desliza de lado. */
     private void section(String title, List<Mixes.Mix> mixes) {
         if (mixes.isEmpty()) return;
-        results.addView(heading(title));
+        results.addView(SearchHome.heading(host, title, null, null));
 
         HorizontalScrollView row = new HorizontalScrollView(host);
         row.setHorizontalScrollBarEnabled(false);
@@ -152,7 +225,7 @@ final class SearchPage extends LinearLayout {
 
             ImageView art = new ImageView(host);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Orb.apply(art);
+            Orb.applySquare(art);
             ImageLoader.load(t.thumb, art);
             box.addView(art, new LinearLayout.LayoutParams(Ui.dp(118), Ui.dp(118)));
 
@@ -246,6 +319,7 @@ final class SearchPage extends LinearLayout {
 
         final int mine = ++ticket;
         results.removeAllViews();
+        status.setVisibility(VISIBLE);
         status.setText("Buscando…");
         exec.execute(() -> {
             try {

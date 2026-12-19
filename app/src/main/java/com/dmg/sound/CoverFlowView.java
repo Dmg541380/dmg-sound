@@ -278,7 +278,12 @@ final class CoverFlowView extends View {
         return formaCache == CoverShape.CUADRADA;
     }
 
-    /** Altura de la línea de tiempo cuando la carátula es cuadrada. */
+    /** Línea de tiempo recta solo con la carátula cuadrada; la redonda lleva su anillo (9.21). */
+    private boolean barra() {
+        return cuadrada();
+    }
+
+    /** Altura de la línea de tiempo bajo la carátula. */
     private float barraY(float w) {
         return orbCy() + w / 2f + Ui.dp(26);
     }
@@ -382,7 +387,7 @@ final class CoverFlowView extends View {
         long posMs = ringSeeking ? ringTarget : player.getCurrentPosition();
         float frac = dur > 0 ? Math.max(0f, Math.min(1f, posMs / (float) dur)) : 0f;
         // redonda: anillo alrededor. cuadrada: línea debajo
-        final boolean cuad = cuadrada();
+        final boolean cuad = barra();
         final float izq = cx - w / 2f, der = cx + w / 2f, lineaY = barraY(w);
         ringP.setStyle(Paint.Style.STROKE);
         ringP.setStrokeCap(Paint.Cap.ROUND);
@@ -444,7 +449,7 @@ final class CoverFlowView extends View {
         // al buscar: destino en grande dentro de la esfera
         if (ringSeeking) {
             coreP.setColor(0x8C000000);
-            if (cuad) {
+            if (cuadrada()) {
                 orbRect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f);
                 c.drawRoundRect(orbRect, w * 0.08f, w * 0.08f, coreP);
             } else {
@@ -467,7 +472,7 @@ final class CoverFlowView extends View {
         int cur = player.getCurrentMediaItemIndex();
         if (cur < 0 || Math.abs(pos - cur) > 0.2f) return false;
         float w = cardW();
-        if (cuadrada()) {
+        if (barra()) {
             float ly = barraY(w);
             float mitad = getWidth() / 2f;
             return Math.abs(y - ly) < Ui.dp(26)
@@ -482,7 +487,7 @@ final class CoverFlowView extends View {
 
     /** Fracción 0..1 según el ángulo del dedo (arriba = 0, en el sentido del reloj), sin dar la vuelta. */
     private float fracAt(float x, float y) {
-        if (cuadrada()) {
+        if (barra()) {
             float w = cardW();
             float izq = getWidth() / 2f - w / 2f;
             return Math.max(0f, Math.min(1f, (x - izq) / Math.max(1f, w)));

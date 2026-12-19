@@ -180,6 +180,16 @@ public final class PlaybackService extends MediaSessionService {
         Diag.playbackError(id, error);
         if (id.startsWith("yt:")) YtResolver.invalidate(id.substring(3));
 
+        // YouTube frenó la conexión: reintentar o saltar no sirve (todas fallan igual y cada
+        // intento alarga el bloqueo). Se queda en pausa en esta canción hasta que le des play.
+        if (YtErrors.isBlocked(error)) {
+            failCount = 0;
+            failId = "";
+            skipStreak = 0;
+            p.pause();
+            return;
+        }
+
         if (!id.equals(failId)) {
             failId = id;
             failCount = 0;
@@ -215,10 +225,29 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
 
+    /** Al cambiar de red se vuelve a intentar con YouTube aunque antes estuviera bloqueado. */
+    private final ConnectivityManager.NetworkCallback netCallback =
+            new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(android.net.Network network) {
+                    YtResolver.clearBlock();
+                }
+            };
+    private boolean netRegistered;
+
     @Override
     public void onCreate() {
         super.onCreate();
         instance = this;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                cm.registerDefaultNetworkCallback(netCallback);
+                netRegistered = true;
+            }
+        } catch (RuntimeException ignored) {
+            // sin el aviso de red, el bloqueo se levanta solo a los 90 s
+        }
 
         // Sin user-agent fijo: YtResolver pone el que corresponde a cada cliente de YouTube
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
@@ -337,6 +366,14 @@ public final class PlaybackService extends MediaSessionService {
     public void onDestroy() {
         instance = null;
         handler.removeCallbacksAndMessages(null);
+        if (netRegistered) {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(netCallback);
+            } catch (RuntimeException ignored) {
+            }
+            netRegistered = false;
+        }
         closeSession();
         audioSessionId = C.AUDIO_SESSION_ID_UNSET;
         if (session != null) {

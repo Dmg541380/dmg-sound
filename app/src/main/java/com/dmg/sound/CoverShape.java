@@ -26,7 +26,14 @@ final class CoverShape {
     }
 
     static int current(Context c) {
-        int v = prefs(c).getInt("forma", REDONDA);
+        SharedPreferences p = prefs(c);
+        // 9.19: la 9.18 las puso cuadradas, pero Diego las quiere redondas en «Suena» (lo cuadrado
+        // va en Buscar). Se devuelven a redondas una sola vez; luego se respeta lo que elija.
+        if (!p.getBoolean("redondas_9_19", false)) {
+            p.edit().putInt("forma", REDONDA).putBoolean("redondas_9_19", true).apply();
+            return REDONDA;
+        }
+        int v = p.getInt("forma", REDONDA);
         return v < 0 || v >= NAMES.length ? REDONDA : v;
     }
 

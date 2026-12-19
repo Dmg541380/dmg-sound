@@ -43,6 +43,11 @@ final class YtResolver implements ResolvingDataSource.Resolver {
         CACHE.remove(videoId);
     }
 
+    /** Cambió la red: la nueva conexión puede no estar bloqueada. */
+    static void clearBlock() {
+        YtErrors.clearBlock();
+    }
+
     @Override
     public DataSpec resolveDataSpec(DataSpec spec) throws IOException {
         Uri uri = spec.uri;
@@ -56,12 +61,20 @@ final class YtResolver implements ResolvingDataSource.Resolver {
         String url = lookup(id);
 
         String full = url;
-        if (url.contains("/videoplayback") && !url.contains("&rn=")) {
+        if (!YtProxy.isProxyUrl(url) && url.contains("/videoplayback") && !url.contains("&rn=")) {
             full += "&rn=" + requestNumber.getAndIncrement();
         }
 
         Map<String, String> headers = new HashMap<>(spec.httpRequestHeaders);
         headers.putAll(headersFor(url));
+
+        if (YtFallback.isTvUrl(url) || YtProxy.isProxyUrl(url)) {
+            // TV y servidores alternos: GET normal con rangos, sin el cuerpo de 2 bytes ni «rn»
+            return spec.buildUpon()
+                    .setUri(Uri.parse(full))
+                    .setHttpRequestHeaders(headers)
+                    .build();
+        }
 
         return spec.buildUpon()
                 .setUri(Uri.parse(full))
@@ -74,6 +87,16 @@ final class YtResolver implements ResolvingDataSource.Resolver {
     /** Cabeceras que YouTube espera según el cliente que generó la URL. */
     static Map<String, String> headersFor(String url) {
         Map<String, String> headers = new HashMap<>();
+        if (YtProxy.isProxyUrl(url)) {
+            headers.put("User-Agent", YtProxy.userAgent());
+            return headers;
+        }
+        if (YtFallback.isTvUrl(url)) {
+            headers.put("User-Agent", YtFallback.TV_USER_AGENT);
+            headers.put("Origin", "https://www.youtube.com");
+            headers.put("Referer", "https://www.youtube.com/");
+            return headers;
+        }
         headers.put("User-Agent", YoutubeParsingHelper.isVisionOsStreamingUrl(url)
                 ? YoutubeParsingHelper.getVisionOsUserAgent(null)
                 : NpDownloader.USER_AGENT);
@@ -93,7 +116,9 @@ final class YtResolver implements ResolvingDataSource.Resolver {
         if (e != null && e.expiresAt > now) return e.url;
         try {
             String url = YtMusic.resolveAudioUrl(id);
-            CACHE.put(id, new Entry(url, now + TTL_MS));
+            // los servidores alternos dan enlaces que duran menos: se piden de nuevo antes
+            long ttl = YtProxy.isProxyUrl(url) ? 20L * 60 * 1000 : TTL_MS;
+            CACHE.put(id, new Entry(url, now + ttl));
             return url;
         } catch (IOException io) {
             throw io;

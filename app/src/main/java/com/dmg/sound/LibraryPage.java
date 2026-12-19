@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Favoritos, descargas (sin internet), playlists, recientes y música del dispositivo. */
 final class LibraryPage extends LinearLayout implements Downloads.Listener {
@@ -30,7 +29,16 @@ final class LibraryPage extends LinearLayout implements Downloads.Listener {
     private final TextView status;
     private final LinearLayout actions;
     private final LinearLayout list;
-    private final ExecutorService exec = Executors.newSingleThreadExecutor();
+    // Un solo hilo que se apaga solo tras 30 s sin trabajo (antes quedaba vivo para siempre)
+    private final ExecutorService exec = newWorker();
+
+    private static ExecutorService newWorker() {
+        java.util.concurrent.ThreadPoolExecutor ex = new java.util.concurrent.ThreadPoolExecutor(
+                1, 1, 30, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>());
+        ex.allowCoreThreadTimeOut(true);
+        return ex;
+    }
     private int segment = FAVS;
     private int ticket;
     private List<Track> deviceCache;
